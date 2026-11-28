@@ -90,9 +90,13 @@ button {
 
 .scene3d-layer {
   position: absolute;
-  inset: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: min(52vh, 460px);
   z-index: 3;
   pointer-events: none;
+  mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 100%);
 }
 
 .gift3d-stage {
@@ -1784,3 +1788,89 @@ button {
 }
 .mg-beat.on { background: #ffc857; box-shadow: 0 0 10px #ffc857; }
 .mg-rhythm-pad.flash { filter: brightness(1.25); }
+
+.mg-tree-art {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  max-height: 280px;
+  margin: 0 auto 12px;
+  border-radius: 18px;
+  background-size: cover;
+  background-position: center top;
+  overflow: hidden;
+  box-shadow: inset 0 0 40px rgba(0,0,0,0.35);
+}
+.mg-slot {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  padding: 4px;
+  min-width: 52px;
+  border-radius: 14px;
+  background: rgba(12, 6, 20, 0.45);
+  border: 2px dashed rgba(255, 200, 87, 0.55);
+  backdrop-filter: blur(4px);
+}
+.mg-slot.filled {
+  border-style: solid;
+  background: rgba(255, 200, 87, 0.2);
+}
+.mg-slot.target {
+  box-shadow: 0 0 0 2px #ffc857, 0 0 16px rgba(255,200,87,0.5);
+}
+.mg-slot-label {
+  font-size: 9px;
+  font-weight: 650;
+  color: rgba(255,246,236,0.9);
+  line-height: 1;
+}
+.mg-slot-star { left: 50%; top: 4%; transform: translateX(-50%); }
+.mg-slot-ball-r { left: 14%; top: 34%; }
+.mg-slot-ball-g { right: 14%; top: 36%; }
+.mg-slot-ball-b { left: 22%; top: 56%; }
+.mg-slot-bow { right: 18%; top: 58%; }
+.mg-toy {
+  display: grid;
+  place-items: center;
+  gap: 4px;
+  width: auto;
+  min-width: 64px;
+  height: auto;
+  padding: 8px 6px;
+  border-radius: 14px;
+}
+.mg-toy-cap { font-size: 10px; font-weight: 650; color: rgba(255,246,236,0.85); }
+.mg-bulb {
+  display: grid;
+  place-items: end center;
+  padding-bottom: 8px;
+  width: 64px;
+  height: 64px;
+}
+.mg-bulb-name {
+  font-size: 9px;
+  font-weight: 700;
+  color: #1a1024;
+  background: rgba(255,246,236,0.9);
+  padding: 2px 5px;
+  border-radius: 6px;
+}
+.mg-cup {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--cup, #6a3558) 70%, #321a42), #321a42);
+}
+.mg-cup-cap {
+  background: linear-gradient(160deg, var(--cup, #8a4568), color-mix(in srgb, var(--cup, #8a4568) 40%, #1a1024));
+}
+.mg-cup-num {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(255,246,236,0.85);
+}
+.scene3d-layer canvas {
+  background: transparent !important;
+}

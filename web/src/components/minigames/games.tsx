@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { isFestiveShortDay, type MinigameId } from '../../game/minigames'
 import { gameAudio } from '../../lib/audio'
+import treeArt from '../../assets/scene/mg-tree-base.jpg'
+import { OrnamentIcon } from './Ornament'
 
 type Props = {
   id: MinigameId
@@ -30,29 +32,33 @@ function useSuccess(onSuccess: () => void) {
   }, [onSuccess])
 }
 
-/** 1. Decorate tree — slots + trash for junk */
+type OrnamentKind = 'star' | 'ball-r' | 'ball-g' | 'ball-b' | 'bow'
+
+/** 1. Decorate tree — painted tree + shaped ghost slots matching ornaments */
 export function DecorateTreeGame({ today, onSuccess }: Omit<Props, 'id'>) {
   const win = useSuccess(onSuccess)
   const short = isFestiveShortDay(today)
   const slots = useMemo(
     () =>
-      short
-        ? ([
-            { id: 'star', label: '★', hint: 'Звезда' },
-            { id: 'ball-r', label: '🔴', hint: 'Красный' },
-            { id: 'ball-g', label: '🟢', hint: 'Зелёный' },
-            { id: 'bow', label: '🎀', hint: 'Бант' },
-          ] as const)
-        : ([
-            { id: 'star', label: '★', hint: 'Звезда' },
-            { id: 'ball-r', label: '🔴', hint: 'Красный' },
-            { id: 'ball-g', label: '🟢', hint: 'Зелёный' },
-            { id: 'ball-b', label: '🔵', hint: 'Синий' },
-            { id: 'bow', label: '🎀', hint: 'Бант' },
-          ] as const),
+      (short
+        ? (['star', 'ball-r', 'ball-g', 'bow'] as const)
+        : (['star', 'ball-r', 'ball-g', 'ball-b', 'bow'] as const)
+      ).map((id) => ({
+        id,
+        hint:
+          id === 'star'
+            ? 'Звезда'
+            : id === 'bow'
+              ? 'Бант'
+              : id === 'ball-r'
+                ? 'Красный шар'
+                : id === 'ball-g'
+                  ? 'Зелёный шар'
+                  : 'Синий шар',
+      })),
     [short],
   )
-  type SlotId = (typeof slots)[number]['id']
+  type SlotId = OrnamentKind
   const toys = useMemo(() => {
     const all: Array<SlotId | 'junk'> = [...slots.map((s) => s.id), 'junk']
     return all.sort(() => Math.random() - 0.5)
@@ -74,19 +80,16 @@ export function DecorateTreeGame({ today, onSuccess }: Omit<Props, 'id'>) {
     window.setTimeout(() => setShake(false), 400)
   }
 
-  const meta = Object.fromEntries(slots.map((s) => [s.id, s])) as Record<
-    SlotId,
-    (typeof slots)[number]
-  >
-
   return (
     <div className={`mg-tree${shake ? ' mg-shake' : ''}`}>
-      <div className="mg-tree-silhouette">
+      <div className="mg-tree-art" style={{ backgroundImage: `url(${treeArt})` }}>
         {slots.map((s) => (
           <button
             key={s.id}
             type="button"
-            className={`mg-slot mg-slot-${s.id}${placed[s.id] ? ' filled' : ''}`}
+            className={`mg-slot mg-slot-${s.id}${placed[s.id] ? ' filled' : ''}${
+              selected === s.id ? ' target' : ''
+            }`}
             aria-label={s.hint}
             onClick={() => {
               if (!selected || selected === 'junk') {
@@ -100,7 +103,8 @@ export function DecorateTreeGame({ today, onSuccess }: Omit<Props, 'id'>) {
               } else wrong()
             }}
           >
-            {placed[s.id] ? meta[s.id].label : '○'}
+            <OrnamentIcon kind={s.id} size={placed[s.id] ? 30 : 26} ghost={!placed[s.id]} />
+            <span className="mg-slot-label">{s.hint}</span>
           </button>
         ))}
       </div>
@@ -118,7 +122,20 @@ export function DecorateTreeGame({ today, onSuccess }: Omit<Props, 'id'>) {
                 setSelected(t)
               }}
             >
-              {t === 'junk' ? '🖤' : meta[t].label}
+              <OrnamentIcon kind={t} size={32} />
+              <span className="mg-toy-cap">
+                {t === 'junk'
+                  ? 'Лишнее'
+                  : t === 'star'
+                    ? 'Звезда'
+                    : t === 'bow'
+                      ? 'Бант'
+                      : t === 'ball-r'
+                        ? 'Красный'
+                        : t === 'ball-g'
+                          ? 'Зелёный'
+                          : 'Синий'}
+              </span>
             </button>
           )
         })}
@@ -133,10 +150,12 @@ export function DecorateTreeGame({ today, onSuccess }: Omit<Props, 'id'>) {
             } else if (selected) wrong()
           }}
         >
-          🗑 Убрать лишнее
+          🗑 Сюда — лишнее
         </button>
       </div>
-      <p className="mg-hint muted">Выбери игрушку → слот. Чёрную — в корзину.</p>
+      <p className="mg-hint muted">
+        Выбери игрушку снизу → нажми на такой же контур на ёлке.
+      </p>
     </div>
   )
 }
@@ -204,7 +223,7 @@ export function SimonGame({ today, onSuccess }: Omit<Props, 'id'>) {
             key={col.c}
             type="button"
             className={`mg-bulb${lit === i ? ' lit' : ''}`}
-            style={{ background: col.c, color: col.c }}
+            style={{ background: col.c, color: col.c, boxShadow: lit === i ? `0 0 22px ${col.c}` : undefined }}
             aria-label={col.name}
             disabled={phase !== 'input'}
             onClick={() => {
@@ -221,11 +240,13 @@ export function SimonGame({ today, onSuccess }: Omit<Props, 'id'>) {
               setStep(next)
               if (next >= seq.length) win()
             }}
-          />
+          >
+            <span className="mg-bulb-name">{col.name}</span>
+          </button>
         ))}
       </div>
       <p className="mg-hint muted">
-        {phase === 'show' ? `Запомни цепочку (${len})…` : `Повтори · шаг ${step + 1}/${len}`}
+        {phase === 'show' ? `Смотри на цвета (${len})…` : `Повтори цвет · ${step + 1}/${len}`}
       </p>
     </div>
   )
@@ -287,6 +308,8 @@ export function ShellGame({ today, onSuccess }: Omit<Props, 'id'>) {
     )
   }
 
+  const cupColors = ['#ff5d6c', '#ffc857', '#7dffb3', '#9ec9ff']
+
   return (
     <div className="mg-shell">
       <div className="mg-shell-row">
@@ -295,6 +318,7 @@ export function ShellGame({ today, onSuccess }: Omit<Props, 'id'>) {
             key={slot}
             type="button"
             className={`mg-cup${lift === slot ? ' lift' : ''}`}
+            style={{ ['--cup' as string]: cupColors[id % cupColors.length] }}
             disabled={phase !== 'pick'}
             onClick={() => {
               if (phase !== 'pick') return
@@ -308,6 +332,7 @@ export function ShellGame({ today, onSuccess }: Omit<Props, 'id'>) {
             }}
           >
             <span className="mg-cup-cap" />
+            <span className="mg-cup-num">{slot + 1}</span>
             {(lift === slot || phase === 'preview') && id === prizeAt && (
               <span className="mg-cup-gift">🎁</span>
             )}
@@ -316,10 +341,10 @@ export function ShellGame({ today, onSuccess }: Omit<Props, 'id'>) {
       </div>
       <p className="mg-hint muted">
         {phase === 'preview'
-          ? 'Запомни, где подарок…'
+          ? 'Запомни цвет колпака с подарком…'
           : phase === 'shuffle'
-            ? 'Следи за колпаками…'
-            : 'Где подарок?'}
+            ? 'Следи, куда уехал подарок…'
+            : 'Нажми на нужный колпак'}
       </p>
     </div>
   )

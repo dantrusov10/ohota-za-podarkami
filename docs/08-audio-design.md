@@ -1,14 +1,11 @@
 # Звук и музыка
 
-## Сейчас
+## Сейчас (новогодний синтез)
 | Файл | Назначение |
 |------|------------|
-| `music.mp3` | Ведущий loop (AERIS «Evergreen Open Road», CC0) |
-| `music-warm.mp3` | Мягкий второй слой (AERIS «Bedroom Window Vast», CC0) |
-| `*.wav` | SFX: tap/select/open/hit/miss/guarantee |
+| `music-box.wav` | Music-box + колокольчики loop |
+| `tap/select/open/hit/miss/guarantee.wav` | Колокольные SFX |
 
-Howler: два loop’а с медленным crossfade ~28с, чтобы саундскейп не был «одной петлёй».
+Howler: music-box loop + редкие chime one-shots.
 
-Кнопка ♪. Старт после первого тапа.
-
-Источники: https://github.com/farmmer938-lgtm/aeris-cc0-music
+Кнопка ♪, старт после первого тапа.
