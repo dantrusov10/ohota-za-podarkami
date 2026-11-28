@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useGame } from '../game/GameContext'
+import { getGuaranteeForDate } from '../game/logic'
 import { useCinematicReveal } from '../hooks/useCinematicReveal'
 import { CelebrateLottie } from './CelebrateLottie'
 import { fireGuaranteeConfetti, fireHitConfetti } from './Confetti'
@@ -26,7 +27,7 @@ function ResultSheet({
 function SnowBurst() {
   return (
     <div className="modal-snow" aria-hidden>
-      {Array.from({ length: 18 }, (_, i) => (
+      {Array.from({ length: 22 }, (_, i) => (
         <motion.span
           key={i}
           className="modal-snowflake"
@@ -41,7 +42,11 @@ function SnowBurst() {
 }
 
 export function ConfirmModal() {
-  const { selected, clearSelected, confirmShot, lastResult } = useGame()
+  const { selected, clearSelected, confirmShot, lastResult, today, state } = useGame()
+  const holiday = getGuaranteeForDate(state, today)
+  const isHoliday = Boolean(holiday && !state.claimedGuarantees.includes(holiday.id))
+  const isNy = holiday?.guaranteeDate?.endsWith('01-01')
+  const isBd = holiday?.guaranteeDate?.endsWith('01-08')
 
   return (
     <AnimatePresence>
@@ -54,7 +59,7 @@ export function ConfirmModal() {
           onClick={clearSelected}
         >
           <motion.div
-            className="modal-sheet confirm-sheet"
+            className={`modal-sheet confirm-sheet${isHoliday ? ' holiday-confirm' : ''}`}
             initial={{ y: 64, opacity: 0, scale: 0.9, rotateX: 12 }}
             animate={{ y: 0, opacity: 1, scale: 1, rotateX: 0 }}
             exit={{ y: 36, opacity: 0, scale: 0.96 }}
@@ -62,11 +67,17 @@ export function ConfirmModal() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="confirm-glow" aria-hidden />
-            <p className="status-chip ready">Новогодний выстрел</p>
+            <p className="status-chip ready">
+              {isNy ? 'С Новым годом!' : isBd ? 'С днём рождения!' : 'Новогодний выстрел'}
+            </p>
             <h2 className="display" style={{ margin: '14px 0 8px', fontSize: 34 }}>
               Поле {selected}?
             </h2>
-            <p className="muted hero-sub">После открытия изменить выбор нельзя.</p>
+            <p className="muted hero-sub">
+              {isHoliday
+                ? 'Сегодня любое поле открывает праздничный подарок. Другого выстрела не будет.'
+                : 'После открытия изменить выбор нельзя.'}
+            </p>
             <div className="row" style={{ marginTop: 20 }}>
               <button type="button" className="btn btn-ghost" onClick={clearSelected}>
                 Отмена
@@ -77,14 +88,20 @@ export function ConfirmModal() {
                 style={{ flex: 1 }}
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.97 }}
-                animate={{ boxShadow: ['0 0 0 0 rgba(255,180,100,0.0)', '0 0 28px 2px rgba(255,160,90,0.45)', '0 0 0 0 rgba(255,180,100,0.0)'] }}
+                animate={{
+                  boxShadow: [
+                    '0 0 0 0 rgba(255,180,100,0.0)',
+                    '0 0 28px 2px rgba(255,160,90,0.45)',
+                    '0 0 0 0 rgba(255,180,100,0.0)',
+                  ],
+                }}
                 transition={{ duration: 2.2, repeat: Infinity }}
                 onClick={() => {
                   const cell = confirmShot()
                   if (cell?.outcome === 'hit') fireHitConfetti()
                 }}
               >
-                Открыть подарок
+                {isHoliday ? 'Открыть праздник' : 'Открыть подарок'}
               </motion.button>
             </div>
           </motion.div>
@@ -99,17 +116,35 @@ export function ResultModal() {
   const prize = lastResult?.prizeId
     ? state.prizes.find((p) => p.id === lastResult.prizeId)
     : null
+  const isHoliday = Boolean(prize?.isGuarantee)
+  const isNy = prize?.guaranteeDate?.endsWith('01-01')
+  const isBd = prize?.guaranteeDate?.endsWith('01-08')
   const [showLottie, setShowLottie] = useState(false)
 
   useEffect(() => {
     if (lastResult?.outcome === 'hit') {
-      fireHitConfetti()
+      if (isHoliday) fireGuaranteeConfetti()
+      else fireHitConfetti()
       setShowLottie(true)
-      const t = window.setTimeout(() => setShowLottie(false), 2400)
+      const t = window.setTimeout(() => setShowLottie(false), isHoliday ? 3200 : 2400)
       return () => window.clearTimeout(t)
     }
     setShowLottie(false)
-  }, [lastResult])
+  }, [lastResult, isHoliday])
+
+  const title = isNy
+    ? 'С Новым годом!'
+    : isBd
+      ? 'С днём рождения!'
+      : lastResult?.outcome === 'hit'
+        ? 'Новогодняя удача!'
+        : 'Это поле пустое'
+
+  const sub = isHoliday
+    ? 'Это твой праздничный подарок. Под ёлкой — коробка с номером. Сегодня больше выстрелов нет.'
+    : lastResult?.outcome === 'hit'
+      ? 'Под ёлкой ждёт коробка. Возьми её и открой сюрприз.'
+      : 'Ничего страшного — завтра новая попытка и новый шанс на подарок.'
 
   return (
     <AnimatePresence>
@@ -123,22 +158,33 @@ export function ResultModal() {
           <CelebrateLottie active={showLottie && lastResult.outcome === 'hit'} />
           <ResultSheet
             active
-            className={lastResult.outcome === 'hit' ? 'hit-sheet' : 'miss-sheet'}
+            className={
+              isHoliday
+                ? 'guarantee-sheet'
+                : lastResult.outcome === 'hit'
+                  ? 'hit-sheet'
+                  : 'miss-sheet'
+            }
           >
             <SnowBurst />
             {lastResult.outcome === 'hit' ? (
               <>
-                <p className="status-chip ready">Попадание!</p>
+                <p className="status-chip ready">
+                  {isNy ? 'Новый год' : isBd ? 'День рождения' : 'Попадание!'}
+                </p>
                 <FestiveGift big />
-                <h2 className="display" style={{ margin: '4px 0 8px', fontSize: 32, textAlign: 'center' }}>
-                  Новогодняя удача!
+                <h2
+                  className="display"
+                  style={{ margin: '4px 0 8px', fontSize: isHoliday ? 34 : 32, textAlign: 'center' }}
+                >
+                  {title}
                 </h2>
                 <p className="muted hero-sub" style={{ textAlign: 'center' }}>
-                  Под ёлкой ждёт коробка. Возьми её и открой сюрприз.
+                  {sub}
                 </p>
                 <div style={{ margin: '18px 0', textAlign: 'center' }}>
                   <motion.span
-                    className="packaging-pill"
+                    className={`packaging-pill${isHoliday ? ' packaging-pill-holiday' : ''}`}
                     initial={{ scale: 0.6, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
                     transition={{ delay: 0.35, type: 'spring', stiffness: 260, damping: 12 }}
@@ -157,10 +203,10 @@ export function ResultModal() {
                   transition={{ type: 'spring', stiffness: 200, damping: 14 }}
                 />
                 <h2 className="display" style={{ margin: '8px 0 8px', fontSize: 32, textAlign: 'center' }}>
-                  Это поле пустое
+                  {title}
                 </h2>
                 <p className="muted hero-sub" style={{ textAlign: 'center' }}>
-                  Ничего страшного — завтра новая попытка и новый шанс на подарок.
+                  {sub}
                 </p>
               </>
             )}
@@ -179,75 +225,7 @@ export function ResultModal() {
   )
 }
 
+/** Старый отдельный claim больше не нужен — гарантия идёт через поле */
 export function GuaranteeModal() {
-  const { pendingGuarantee, claimTodayGuarantee, lastClaimedGuarantee, clearGuaranteeClaimed } =
-    useGame()
-
-  const showPrompt = Boolean(pendingGuarantee) && !lastClaimedGuarantee
-  const showClaimed = Boolean(lastClaimedGuarantee)
-  const prize = lastClaimedGuarantee ?? pendingGuarantee
-
-  useEffect(() => {
-    if (lastClaimedGuarantee) fireGuaranteeConfetti()
-  }, [lastClaimedGuarantee])
-
-  return (
-    <AnimatePresence>
-      {(showPrompt || showClaimed) && prize && (
-        <motion.div
-          className="modal-backdrop"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-        >
-          <ResultSheet active className="guarantee-sheet">
-            <SnowBurst />
-            {showPrompt ? (
-              <>
-                <p className="status-chip ready">
-                  {prize.guaranteeDate?.endsWith('01-01') ? 'С Новым годом!' : 'С днём рождения!'}
-                </p>
-                <FestiveGift big />
-                <h2 className="display" style={{ margin: '4px 0 8px', fontSize: 32, textAlign: 'center' }}>
-                  Сегодня подарок гарантирован
-                </h2>
-                <p className="muted hero-sub" style={{ textAlign: 'center' }}>
-                  Без выстрелов и промахов — просто потому что ты заслуживаешь.
-                </p>
-                <div style={{ margin: '18px 0', textAlign: 'center' }}>
-                  <span className="packaging-pill">Коробка {prize.packagingId}</span>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  style={{ width: '100%' }}
-                  onClick={claimTodayGuarantee}
-                >
-                  Получить подарок
-                </button>
-              </>
-            ) : (
-              <>
-                <p className="status-chip ready">Готово</p>
-                <h2 className="display" style={{ margin: '12px 0 8px', fontSize: 30, textAlign: 'center' }}>
-                  Коробка {prize.packagingId} — твоя
-                </h2>
-                <p className="muted hero-sub" style={{ textAlign: 'center' }}>
-                  А обычный выстрел по полю сегодня всё равно доступен.
-                </p>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  style={{ width: '100%', marginTop: 16 }}
-                  onClick={clearGuaranteeClaimed}
-                >
-                  К полю
-                </button>
-              </>
-            )}
-          </ResultSheet>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  )
+  return null
 }

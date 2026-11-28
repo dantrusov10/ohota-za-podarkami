@@ -135,34 +135,59 @@ button {
   }
 }
 
-.stage-stars {
+.aurora-canvas {
   position: absolute;
   inset: 0;
-  background-image:
-    radial-gradient(1.5px 1.5px at 8% 12%, #fff6ec, transparent),
-    radial-gradient(1.5px 1.5px at 22% 28%, #ffc857, transparent),
-    radial-gradient(1px 1px at 35% 8%, #fff, transparent),
-    radial-gradient(1.5px 1.5px at 48% 22%, #ffb4a2, transparent),
-    radial-gradient(1px 1px at 62% 14%, #fff6ec, transparent),
-    radial-gradient(1.5px 1.5px at 74% 30%, #b7a7ff, transparent),
-    radial-gradient(1px 1px at 88% 10%, #fff, transparent),
-    radial-gradient(1.5px 1.5px at 15% 40%, #9ec9ff, transparent),
-    radial-gradient(1px 1px at 55% 36%, #fff6ec, transparent),
-    radial-gradient(1.5px 1.5px at 92% 42%, #ffc857, transparent);
-  animation: twinkle 4.5s ease-in-out infinite;
-  opacity: 0.85;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0.95;
+}
+
+.stage-stars-field {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.star {
+  position: absolute;
+  border-radius: 50%;
+  background: #fff6ec;
+  box-shadow: 0 0 6px 1px rgba(255, 246, 236, 0.85);
+  animation-name: star-twinkle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+@keyframes star-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.7);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
 }
 
 .stage-moon {
   position: absolute;
-  top: 8%;
-  right: 12%;
-  width: 64px;
-  height: 64px;
+  top: 7%;
+  right: 10%;
+  z-index: 2;
+  width: 72px;
+  height: 72px;
   border-radius: 50%;
   background:
-    radial-gradient(circle at 35% 35%, #fff6ec, #ffd9a0 45%, #e8b878 70%, transparent 72%);
-  box-shadow: 0 0 40px rgba(255, 220, 160, 0.45), 0 0 90px rgba(255, 180, 100, 0.2);
+    radial-gradient(circle at 32% 32%, #fffaf0, #ffd9a0 42%, #e8b878 68%, transparent 72%);
+  box-shadow:
+    0 0 50px rgba(255, 220, 160, 0.55),
+    0 0 110px rgba(255, 180, 100, 0.28);
   animation: moon-glow 8s ease-in-out infinite;
 }
 
@@ -173,32 +198,57 @@ button {
     filter: brightness(1);
   }
   50% {
-    transform: scale(1.04);
-    filter: brightness(1.12);
+    transform: scale(1.05);
+    filter: brightness(1.15);
   }
 }
 
-.stage-tree {
+.scene-props {
   position: absolute;
-  bottom: 8%;
-  width: 120px;
-  height: 180px;
-  background:
-    linear-gradient(180deg, transparent 0 8%, #1a3d2e 8% 18%, transparent 18% 22%, #184032 22% 38%, transparent 38% 42%, #14362c 42% 62%, transparent 62% 66%, #102e26 66% 88%, transparent 88%),
-    linear-gradient(90deg, transparent 42%, #3a2418 42% 58%, transparent 58%);
-  opacity: 0.55;
-  filter: drop-shadow(0 0 12px rgba(80, 180, 120, 0.15));
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
 }
 
-.stage-tree-l {
-  left: -10px;
-  transform: scale(0.85) rotate(-4deg);
+.prop-tree {
+  position: absolute;
+  bottom: 6%;
+  width: min(34vw, 150px);
+  height: auto;
+  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.35));
 }
 
-.stage-tree-r {
-  right: -16px;
-  transform: scale(1.05) rotate(5deg);
-  opacity: 0.4;
+.prop-tree-l {
+  left: -2%;
+  transform: rotate(-3deg);
+}
+
+.prop-tree-r {
+  right: -4%;
+  width: min(30vw, 130px);
+  transform: rotate(4deg);
+  opacity: 0.92;
+}
+
+.prop-snowman {
+  position: absolute;
+  bottom: 5%;
+  left: 50%;
+  transform: translateX(-108%);
+  width: min(28vw, 118px);
+  height: auto;
+  filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.3));
+}
+
+.prop-gifts {
+  position: absolute;
+  bottom: 5.5%;
+  left: 50%;
+  transform: translateX(12%);
+  width: min(26vw, 100px);
+  height: auto;
+  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.28));
+  opacity: 0.95;
 }
 
 .stage-ground {
@@ -206,22 +256,23 @@ button {
   left: -10%;
   right: -10%;
   bottom: -5%;
-  height: 28%;
+  z-index: 2;
+  height: 30%;
   background:
-    radial-gradient(ellipse 80% 60% at 50% 0%, rgba(255, 246, 236, 0.14), transparent 55%),
-    linear-gradient(180deg, transparent, rgba(20, 12, 30, 0.85));
+    radial-gradient(ellipse 90% 70% at 50% 20%, rgba(255, 246, 236, 0.2), transparent 58%),
+    linear-gradient(180deg, transparent, rgba(16, 10, 28, 0.55) 40%, rgba(10, 6, 18, 0.9));
 }
 
 .stage-string {
   position: absolute;
-  top: 4%;
-  left: 6%;
-  right: 6%;
+  top: 3.5%;
+  left: 5%;
+  right: 5%;
   height: 28px;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  z-index: 3;
+  z-index: 4;
   padding: 0 4%;
 }
 
@@ -260,7 +311,7 @@ button {
 .snowfall {
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 4;
   overflow: hidden;
   pointer-events: none;
 }
@@ -436,7 +487,7 @@ button {
 }
 
 .festive-gift-stage.is-big {
-  height: 188px;
+  height: 210px;
 }
 
 .fg-rays {
@@ -512,8 +563,8 @@ button {
 }
 
 .festive-gift-big {
-  width: 154px;
-  height: 154px;
+  width: 168px;
+  height: 168px;
 }
 
 .fg-shadow {
@@ -1360,6 +1411,29 @@ button {
   box-shadow:
     0 14px 40px rgba(255, 122, 110, 0.4),
     inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.packaging-pill-holiday {
+  background: linear-gradient(135deg, #fff1b0, #ff8a4a 45%, #ff5d6c);
+  box-shadow:
+    0 0 28px rgba(255, 180, 80, 0.55),
+    0 14px 36px rgba(255, 80, 100, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  animation: holiday-pill 1.8s ease-in-out infinite;
+}
+
+@keyframes holiday-pill {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.12);
+  }
+}
+
+.holiday-confirm {
+  border-color: rgba(255, 200, 87, 0.45) !important;
 }
 
 .trophy-grid {

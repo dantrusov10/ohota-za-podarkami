@@ -1,25 +1,28 @@
 import { useMemo } from 'react'
+import { AuroraCanvas } from './AuroraCanvas'
+import { SceneProps } from './SceneProps'
 import { Snowfall } from './Snowfall'
 
 export function Atmosphere() {
-  const sparks = useMemo(
+  const stars = useMemo(
     () =>
-      Array.from({ length: 22 }, (_, i) => ({
+      Array.from({ length: 60 }, (_, i) => ({
         id: i,
-        left: `${(i * 17 + 5) % 100}%`,
-        top: `${(i * 23 + 3) % 55}%`,
-        delay: `${(i % 9) * 0.35}s`,
-        size: i % 4 === 0 ? 3.2 : 2,
+        left: `${(i * 17 + (i % 9) * 7) % 100}%`,
+        top: `${(i * 11 + 3) % 58}%`,
+        size: i % 8 === 0 ? 2.6 : i % 3 === 0 ? 1.8 : 1.2,
+        delay: `${(i % 12) * 0.35}s`,
+        dur: `${2.4 + (i % 6) * 0.4}s`,
       })),
     [],
   )
 
   const bulbs = useMemo(
     () =>
-      Array.from({ length: 14 }, (_, i) => ({
+      Array.from({ length: 16 }, (_, i) => ({
         id: i,
-        color: ['#ff5d6c', '#ffc857', '#7dffb3', '#9ec9ff', '#ffb4a2'][i % 5],
-        delay: `${i * 0.18}s`,
+        color: ['#ff5d6c', '#ffc857', '#7dffb3', '#9ec9ff', '#ffb4a2', '#b7a7ff'][i % 6],
+        delay: `${i * 0.16}s`,
       })),
     [],
   )
@@ -27,13 +30,24 @@ export function Atmosphere() {
   return (
     <div className="stage" aria-hidden>
       <div className="stage-sky" />
-      <div className="stage-aurora stage-aurora-a" />
-      <div className="stage-aurora stage-aurora-b" />
-      <div className="stage-stars" />
+      <AuroraCanvas />
+      <div className="stage-stars-field">
+        {stars.map((s) => (
+          <span
+            key={s.id}
+            className="star"
+            style={{
+              left: s.left,
+              top: s.top,
+              width: s.size,
+              height: s.size,
+              animationDelay: s.delay,
+              animationDuration: s.dur,
+            }}
+          />
+        ))}
+      </div>
       <div className="stage-moon" />
-      <div className="stage-tree stage-tree-l" />
-      <div className="stage-tree stage-tree-r" />
-      <div className="stage-ground" />
       <div className="stage-string">
         {bulbs.map((b) => (
           <span
@@ -43,23 +57,8 @@ export function Atmosphere() {
           />
         ))}
       </div>
-      <div className="stage-rays" />
-      <div className="orb orb-a" />
-      <div className="orb orb-b" />
-      <div className="orb orb-c" />
-      {sparks.map((s) => (
-        <span
-          key={s.id}
-          className="spark"
-          style={{
-            left: s.left,
-            top: s.top,
-            animationDelay: s.delay,
-            width: s.size,
-            height: s.size,
-          }}
-        />
-      ))}
+      <SceneProps />
+      <div className="stage-ground" />
       <Snowfall />
       <div className="stage-vignette" />
       <div className="stage-frame" />

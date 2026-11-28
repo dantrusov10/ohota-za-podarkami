@@ -118,6 +118,10 @@ export function canShootToday(state: GameState, today = moscowDate()): boolean {
   return shotsUsedOnDate(state, today) < shotsAllowedOnDate(state, today)
 }
 
+/**
+ * НГ / ДР: любой выстрел = гарантированный подарок (без доп. тапа).
+ * Содержимое клетки переносится на другую закрытую — баланс поля сохраняется.
+ */
 export function revealCell(state: GameState, coordinate: string, today = moscowDate()): GameState {
   if (!canShootToday(state, today)) {
     throw new Error('Сегодня выстрел уже использован или день недоступен')
@@ -127,8 +131,67 @@ export function revealCell(state: GameState, coordinate: string, today = moscowD
     throw new Error('Клетка недоступна')
   }
 
-  const prize = cell.prizeId ? state.prizes.find((p) => p.id === cell.prizeId) : null
+  const holiday = getGuaranteeForDate(state, today)
+  const isHoliday = Boolean(holiday && !state.claimedGuarantees.includes(holiday!.id))
   const now = new Date().toISOString()
+
+  if (isHoliday && holiday) {
+    const others = state.cells.filter((c) => c.coordinate !== coordinate && !c.isRevealed)
+    const swapTarget =
+      others.length > 0 ? others[Math.floor(Math.random() * others.length)] : null
+
+    const cells = state.cells.map((c) => {
+      if (c.coordinate === coordinate) {
+        return {
+          ...c,
+          outcome: 'hit' as const,
+          prizeId: holiday.id,
+          isRevealed: true,
+          revealedAt: now,
+          revealedOnDate: today,
+        }
+      }
+      if (swapTarget && c.coordinate === swapTarget.coordinate) {
+        return {
+          ...c,
+          outcome: cell.outcome,
+          prizeId: cell.prizeId,
+        }
+      }
+      return c
+    })
+
+    return {
+      ...state,
+      cells,
+      claimedGuarantees: [...state.claimedGuarantees, holiday.id],
+      prizes: state.prizes.map((p) =>
+        p.id === holiday.id ? { ...p, status: 'delivered' as const } : p,
+      ),
+      history: [
+        ...state.history,
+        {
+          id: uid('hist'),
+          date: today,
+          coordinate,
+          outcome: 'hit',
+          packagingId: holiday.packagingId,
+          at: now,
+        },
+      ],
+      events: [
+        ...state.events,
+        {
+          id: uid('evt'),
+          at: now,
+          type: 'guarantee',
+          details: `Holiday ${today}: ${coordinate} → ${holiday.packagingId}`,
+        },
+      ],
+    }
+  }
+
+  const prize = cell.prizeId ? state.prizes.find((p) => p.id === cell.prizeId) : null
 
   const cells = state.cells.map((c) =>
     c.coordinate === coordinate

@@ -18,6 +18,12 @@ export function HomeView() {
   const taps = useRef(0)
   const tapTimer = useRef<number | null>(null)
 
+  const holidayPrize = state.prizes.find(
+    (p) => p.isGuarantee && p.guaranteeDate === today && !state.claimedGuarantees.includes(p.id),
+  )
+  const isNy = holidayPrize?.guaranteeDate?.endsWith('01-01')
+  const isBd = holidayPrize?.guaranteeDate?.endsWith('01-08')
+
   let statusText = 'Выбери поле и открой клетку'
   let chip = 'ready'
   if (!state.config.setupComplete) {
@@ -35,6 +41,13 @@ export function HomeView() {
   } else if (!canShoot) {
     statusText = 'Выстрел на сегодня использован. До завтра'
     chip = 'done'
+  } else if (holidayPrize) {
+    statusText = isNy
+      ? 'Новый год: любое поле = праздничный подарок'
+      : isBd
+        ? 'День рождения: любое поле = праздничный подарок'
+        : 'Праздник: любое поле = особый подарок'
+    chip = 'ready'
   } else if (shotsLeft > 1) {
     statusText = `Доступно выстрелов сегодня: ${shotsLeft}`
   }

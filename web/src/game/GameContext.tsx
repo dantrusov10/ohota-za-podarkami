@@ -124,10 +124,15 @@ export function GameProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const unlock = () => {
       void gameAudio.unlock()
-      window.removeEventListener('pointerdown', unlock)
     }
-    window.addEventListener('pointerdown', unlock)
-    return () => window.removeEventListener('pointerdown', unlock)
+    window.addEventListener('pointerdown', unlock, { once: true })
+    window.addEventListener('touchstart', unlock, { once: true })
+    window.addEventListener('keydown', unlock, { once: true })
+    return () => {
+      window.removeEventListener('pointerdown', unlock)
+      window.removeEventListener('touchstart', unlock)
+      window.removeEventListener('keydown', unlock)
+    }
   }, [])
 
   const canShoot = canShootToday(state, today)
@@ -179,14 +184,16 @@ export function GameProvider({ children }: { children: ReactNode }) {
       try {
         const next = revealCell(state, selected, today)
         const cell = next.cells.find((c) => c.coordinate === selected)!
+        const prize = cell.prizeId ? next.prizes.find((p) => p.id === cell.prizeId) : null
         persist(next)
         setLastResult(cell)
         setSelected(null)
         gameAudio.playOpen()
         window.setTimeout(() => {
-          if (cell.outcome === 'hit') gameAudio.playHit()
+          if (prize?.isGuarantee) gameAudio.playGuarantee()
+          else if (cell.outcome === 'hit') gameAudio.playHit()
           else gameAudio.playMiss()
-        }, 180)
+        }, 200)
         return cell
       } catch {
         return null
@@ -195,15 +202,19 @@ export function GameProvider({ children }: { children: ReactNode }) {
     lastResult,
     clearLastResult: () => setLastResult(null),
     claimTodayGuarantee: () => {
+      // legacy no-op: гарантия теперь через выстрел по полю
       if (!guaranteePending) return
       setLastClaimedGuarantee(guaranteePending)
       persist(claimGuarantee(state, guaranteePending.id, today))
       gameAudio.playGuarantee()
     },
     toggleSound: () => {
-      const on = !state.config.soundEnabled
-      gameAudio.setEnabled(on)
-      persist({ ...state, config: { ...state.config, soundEnabled: on } })
+      void gameAudio.unlock().then(() => {
+        const on = !state.config.soundEnabled
+        gameAudio.setEnabled(on)
+        if (on) gameAudio.playTap()
+        persist({ ...state, config: { ...state.config, soundEnabled: on } })
+      })
     },
     lastClaimedGuarantee,
     clearGuaranteeClaimed: () => setLastClaimedGuarantee(null),
