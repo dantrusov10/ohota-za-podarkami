@@ -5,7 +5,8 @@ import { useGame } from '../game/GameContext'
 import { MarkGift, MarkMiss } from './Icons'
 
 export function Board() {
-  const { state, canShoot, selectCell, selected } = useGame()
+  const { state, canShoot, canSelectCell, minigamePassed, openMinigame, selectCell, selected } =
+    useGame()
   const byCoord = new Map(state.cells.map((c) => [c.coordinate, c]))
   const [hint, setHint] = useState<string | null>(null)
 
@@ -13,6 +14,12 @@ export function Board() {
     if (revealed) {
       setHint('Это поле уже открыто')
       window.setTimeout(() => setHint(null), 1600)
+      return
+    }
+    if (!minigamePassed) {
+      setHint('Сначала пройди чудо дня')
+      openMinigame()
+      window.setTimeout(() => setHint(null), 1800)
       return
     }
     if (!canShoot) {
@@ -53,7 +60,7 @@ export function Board() {
               const coordinate = `${c}${r}`
               const cell = byCoord.get(coordinate)!
               const revealed = cell.isRevealed
-              const locked = !revealed && !canShoot
+              const locked = !revealed && !canSelectCell
               const cls = [
                 'cell',
                 revealed && cell.outcome === 'hit' ? 'hit' : '',

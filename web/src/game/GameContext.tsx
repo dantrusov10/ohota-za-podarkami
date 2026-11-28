@@ -27,6 +27,12 @@ import {
   streakDays,
   undoLastShotOnDate,
 } from './logic'
+import {
+  getMinigameIdForDate,
+  hasPassedMinigame,
+  passMinigame,
+  resetMinigameForDate,
+} from './minigames'
 import type { Cell, GameState, Prize, ViewId } from './types'
 
 interface GameContextValue {
@@ -63,6 +69,13 @@ interface GameContextValue {
   updateConfig: (patch: Partial<GameState['config']>) => void
   updatePrizeStatus: (id: string, status: GameState['prizes'][0]['status']) => void
   toggleSound: () => void
+  minigamePassed: boolean
+  minigameOpen: boolean
+  openMinigame: () => void
+  closeMinigame: () => void
+  completeMinigame: () => void
+  canSelectCell: boolean
+  resetTodayMinigame: () => void
 }
 
 const GameContext = createContext<GameContextValue | null>(null)
@@ -83,6 +96,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [selected, setSelected] = useState<string | null>(null)
   const [lastResult, setLastResult] = useState<Cell | null>(null)
   const [lastClaimedGuarantee, setLastClaimedGuarantee] = useState<Prize | null>(null)
+  const [minigameOpen, setMinigameOpen] = useState(false)
   const today =
     state.config.debugDate && isValidISODate(state.config.debugDate)
       ? state.config.debugDate
@@ -93,6 +107,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
     saveState(next)
     void pushRemoteState(next)
   }, [])
+
+  const minigamePassed = hasPassedMinigame(state, today)
 
   useEffect(() => {
     let cancelled = false
@@ -146,6 +162,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       ? pendingGuarantee
       : null
 
+  const canSelectCell = canShoot && minigamePassed
+
   const value: GameContextValue = {
     state,
     view,
@@ -170,13 +188,25 @@ export function GameProvider({ children }: { children: ReactNode }) {
     streak,
     pendingGuarantee: guaranteePending,
     selectCell: (coordinate) => {
-      if (!canShoot) return
+      if (!canSelectCell) return
       const cell = state.cells.find((c) => c.coordinate === coordinate)
       if (!cell || cell.isRevealed) return
       gameAudio.playTap()
       gameAudio.playSelect()
       setSelected(coordinate)
     },
+    minigamePassed,
+    minigameOpen,
+    openMinigame: () => setMinigameOpen(true),
+    closeMinigame: () => setMinigameOpen(false),
+    completeMinigame: () => {
+      const id = getMinigameIdForDate(state, today)
+      persist(passMinigame(state, today, id))
+      setMinigameOpen(false)
+      gameAudio.playHit()
+    },
+    canSelectCell,
+    resetTodayMinigame: () => persist(resetMinigameForDate(state, today)),
     selected,
     clearSelected: () => setSelected(null),
     confirmShot: () => {

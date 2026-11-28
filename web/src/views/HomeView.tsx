@@ -3,10 +3,23 @@ import { useRef } from 'react'
 import { Board } from '../components/Board'
 import { Garland } from '../components/Garland'
 import { useGame } from '../game/GameContext'
+import { getMinigameIdForDate, MINIGAME_META } from '../game/minigames'
 import { dayIndex, formatRuDateFull, isAfterEnd, isBeforeStart, totalDays } from '../lib/dates'
 
 export function HomeView() {
-  const { state, today, canShoot, shotsLeft, s, streak, setView } = useGame()
+  const {
+    state,
+    today,
+    canShoot,
+    shotsLeft,
+    s,
+    streak,
+    setView,
+    minigamePassed,
+    openMinigame,
+  } = useGame()
+  const mgId = getMinigameIdForDate(state, today)
+  const mgMeta = MINIGAME_META[mgId]
   const total = totalDays(state.config.startDate, state.config.endDate)
   const day = Math.min(Math.max(dayIndex(today, state.config.startDate), 0), total)
   const before = isBeforeStart(today, state.config.startDate)
@@ -104,6 +117,16 @@ export function HomeView() {
         <div style={{ marginTop: 14 }}>
           <span className={`status-chip ${chip}`}>{statusText}</span>
         </div>
+        {!before && !after && state.config.setupComplete && (
+          <button
+            type="button"
+            className={`btn ${minigamePassed ? 'btn-ghost' : 'btn-primary'} mg-banner`}
+            onClick={openMinigame}
+            disabled={minigamePassed}
+          >
+            {minigamePassed ? `Чудо дня ✓ · ${mgMeta.title}` : `▶ Чудо дня · ${mgMeta.title}`}
+          </button>
+        )}
         <div className="stats-row">
           <div className="stat">
             <b>{s.hits}</b>

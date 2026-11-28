@@ -12,6 +12,7 @@ export function AdminView() {
     completeSetup,
     reshuffle,
     grantExtra,
+    resetTodayMinigame,
     undoTodayShot,
     resetGame,
     downloadBackup,
@@ -207,6 +208,9 @@ export function AdminView() {
           </button>
           <button type="button" className="btn btn-ghost" onClick={reshuffle}>
             Перемешать карту
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={resetTodayMinigame}>
+            Сбросить чудо дня
           </button>
         </div>
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>

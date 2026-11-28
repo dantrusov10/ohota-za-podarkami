@@ -55,6 +55,7 @@ export function createInitialState(pinHash = ''): GameState {
     ],
     claimedGuarantees: [],
     extraShotsToday: {},
+    minigamePassed: {},
   }
 }
 

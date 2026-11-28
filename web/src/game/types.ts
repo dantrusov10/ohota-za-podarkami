@@ -60,6 +60,8 @@ export interface GameState {
   events: GameEvent[]
   claimedGuarantees: string[] // prize ids
   extraShotsToday: Record<string, number> // date -> allowed extra
+  /** date YYYY-MM-DD → мини-игра дня пройдена */
+  minigamePassed?: Record<string, boolean>
 }
 
 export const COLS = ['A', 'B', 'C', 'D', 'E', 'F', 'G'] as const

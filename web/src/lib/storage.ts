@@ -7,6 +7,7 @@ export function loadState(): GameState {
     if (!raw) return createInitialState()
     const parsed = JSON.parse(raw) as GameState
     if (!parsed?.version || !parsed.cells?.length) return createInitialState()
+    if (!parsed.minigamePassed) parsed.minigamePassed = {}
     return parsed
   } catch {
     return createInitialState()
