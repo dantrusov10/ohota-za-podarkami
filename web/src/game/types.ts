@@ -1,7 +1,7 @@
 export type PrizeTier = 'major' | 'small' | 'guarantee'
 export type PrizeStatus = 'planned' | 'bought' | 'wrapped' | 'underTree' | 'delivered'
 export type CellOutcome = 'hit' | 'miss'
-export type ViewId = 'home' | 'admin' | 'finale'
+export type ViewId = 'home' | 'admin' | 'finale' | 'minigames'
 
 export interface Prize {
   id: string

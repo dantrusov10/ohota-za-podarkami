@@ -7,20 +7,28 @@ import { GameProvider, useGame } from './game/GameContext'
 import { AdminView } from './views/AdminView'
 import { FinaleView } from './views/FinaleView'
 import { HomeView } from './views/HomeView'
+import { MinigamesTestView } from './views/MinigamesTestView'
 import { isAfterEnd } from './lib/dates'
 
 function Shell() {
   const { view, setView, loading, state, today } = useGame()
   const booted = useRef(false)
 
-  // Первый заход: админ / поле. Не держим игрока в финале при смене тестовой даты.
+  // Первый заход: админ / песочница мини-игр / поле.
   useEffect(() => {
     if (booted.current) return
     booted.current = true
 
     const hash = window.location.hash.replace(/^#\/?/, '')
-    const wantsAdmin =
-      hash === 'admin' || new URLSearchParams(window.location.search).has('admin')
+    const params = new URLSearchParams(window.location.search)
+    const wantsAdmin = hash === 'admin' || params.has('admin')
+    const wantsMinigames =
+      hash === 'minigames' || hash === 'games' || params.has('minigames') || params.has('games')
+
+    if (wantsMinigames) {
+      setView('minigames')
+      return
+    }
 
     if (wantsAdmin || !state.config.setupComplete) {
       setView('admin')
@@ -52,15 +60,18 @@ function Shell() {
   return (
     <>
       <Atmosphere />
-      <div className={`app-shell${view === 'home' ? ' app-shell-play' : ''}`}>
+      <div
+        className={`app-shell${view === 'home' || view === 'minigames' ? ' app-shell-play' : ''}`}
+      >
         {view === 'home' && <HomeView />}
         {view === 'admin' && <AdminView />}
         {view === 'finale' && <FinaleView />}
+        {view === 'minigames' && <MinigamesTestView />}
       </div>
 
       {view !== 'admin' && <SoundToggle />}
 
-      <MinigameSheet />
+      {view !== 'minigames' && <MinigameSheet />}
       <ConfirmModal />
       <ResultModal />
       <GuaranteeModal />

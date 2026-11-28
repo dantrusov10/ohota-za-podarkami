@@ -6,10 +6,22 @@ function asset(path: string) {
   return `${root}${path}`
 }
 
+/** Public-domain / Archive.org Christmas carols (instrumental) */
+const PLAYLIST = [
+  'audio/playlist/01-jingle-bells.mp3',
+  'audio/playlist/02-oh-tannenbaum.mp3',
+  'audio/playlist/03-we-wish-you.mp3',
+  'audio/playlist/04-joy-to-world.mp3',
+] as const
+
+const FALLBACK_MUSIC = ['audio/music-box.wav', 'audio/music.wav', 'audio/ambient.wav'] as const
+
 class GameAudio {
   private unlocked = false
   enabled = true
-  private music: Howl | null = null
+  private tracks: Howl[] = []
+  private trackIndex = 0
+  private usingFallback = false
   private chimes: Howl | null = null
   private sfx: Record<string, Howl> = {}
   private ready = false
@@ -29,22 +41,65 @@ class GameAudio {
     }
   }
 
-  private ensureMusic() {
-    if (this.music) return
-    // Новогодняя music-box петля + редкие колокольчики
-    this.music = new Howl({
-      src: [asset('audio/music-box.wav'), asset('audio/music.wav'), asset('audio/ambient.wav')],
-      loop: true,
+  private makeTrack(srcs: string[], loop: boolean) {
+    return new Howl({
+      src: srcs.map(asset),
+      loop,
       volume: 0,
       html5: true,
       preload: true,
-      onplayerror: () => this.music?.once('unlock', () => this.music?.play()),
+      onplayerror: (_id, _err) => {
+        const h = this.currentTrack()
+        h?.once('unlock', () => h.play())
+      },
+    })
+  }
+
+  private ensureMusic() {
+    if (this.tracks.length) return
+    this.tracks = PLAYLIST.map((path) => {
+      const h = this.makeTrack([path], false)
+      h.on('end', () => this.playNext())
+      h.on('loaderror', () => {
+        if (!this.usingFallback) this.fallbackToMusicBox()
+      })
+      return h
     })
     this.chimes = new Howl({
       src: [asset('audio/hit.wav')],
-      volume: 0.18,
+      volume: 0.14,
       preload: true,
     })
+  }
+
+  private fallbackToMusicBox() {
+    if (this.usingFallback) return
+    this.usingFallback = true
+    this.tracks.forEach((t) => {
+      try {
+        t.unload()
+      } catch {
+        /* ignore */
+      }
+    })
+    const fb = this.makeTrack([...FALLBACK_MUSIC], true)
+    this.tracks = [fb]
+    this.trackIndex = 0
+    if (this.enabled && this.unlocked) this.startAmbient()
+  }
+
+  private currentTrack() {
+    return this.tracks[this.trackIndex] ?? null
+  }
+
+  private playNext() {
+    if (!this.enabled || this.usingFallback) return
+    this.trackIndex = (this.trackIndex + 1) % this.tracks.length
+    const next = this.currentTrack()
+    if (!next) return
+    next.volume(0)
+    next.play()
+    next.fade(0, 0.42, 900)
   }
 
   async unlock() {
@@ -107,20 +162,24 @@ class GameAudio {
   startAmbient() {
     if (!this.enabled) return
     this.ensureMusic()
-    const m = this.music
+    const m = this.currentTrack()
     if (!m) return
+    // Stop siblings so only one carol plays
+    this.tracks.forEach((t, i) => {
+      if (i !== this.trackIndex && t.playing()) t.stop()
+    })
     const kick = () => {
       if (!m.playing()) {
         m.volume(0)
         m.play()
       }
-      m.fade(m.volume(), 0.38, 1400)
+      m.fade(m.volume(), 0.42, 1400)
       if (this.chimeTimer == null) {
         this.chimeTimer = window.setInterval(() => {
           if (!this.enabled || !this.chimes) return
           this.chimes.rate(0.9 + Math.random() * 0.25)
           this.chimes.play()
-        }, 5200 + Math.random() * 2400)
+        }, 7200 + Math.random() * 3200)
       }
     }
     if (m.state() === 'loaded') kick()
@@ -132,11 +191,17 @@ class GameAudio {
       window.clearInterval(this.chimeTimer)
       this.chimeTimer = null
     }
-    if (this.music?.playing()) {
-      const m = this.music
+    this.tracks.forEach((m) => {
+      if (!m.playing()) return
       m.fade(m.volume(), 0, 400)
-      window.setTimeout(() => m.pause(), 420)
-    }
+      window.setTimeout(() => {
+        try {
+          m.pause()
+        } catch {
+          /* ignore */
+        }
+      }, 420)
+    })
   }
 
   get isReady() {

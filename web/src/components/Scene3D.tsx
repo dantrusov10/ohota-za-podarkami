@@ -71,13 +71,13 @@ function SpinningSnowflake({
 
 function FallingSnow() {
   const points = useMemo(() => {
-    const n = 90
+    const n = 120
     const positions = new Float32Array(n * 3)
     const speeds = new Float32Array(n)
     for (let i = 0; i < n; i++) {
-      positions[i * 3] = (Math.random() - 0.5) * 6
-      positions[i * 3 + 1] = Math.random() * 4
-      positions[i * 3 + 2] = (Math.random() - 0.5) * 3
+      positions[i * 3] = (Math.random() - 0.5) * 10
+      positions[i * 3 + 1] = Math.random() * 5
+      positions[i * 3 + 2] = (Math.random() - 0.5) * 5
       speeds[i] = 0.35 + Math.random() * 0.7
     }
     return { positions, speeds, n }
@@ -89,7 +89,7 @@ function FallingSnow() {
     const pos = geo.attributes.position as THREE.BufferAttribute
     for (let i = 0; i < points.n; i++) {
       let y = pos.getY(i) - points.speeds[i] * dt
-      if (y < -0.6) y = 3.8
+      if (y < -0.8) y = 4.2
       pos.setY(i, y)
       pos.setX(i, pos.getX(i) + Math.sin(y + i) * dt * 0.12)
     }
@@ -100,7 +100,7 @@ function FallingSnow() {
       <bufferGeometry>
         <bufferAttribute attach="attributes-position" args={[points.positions, 3]} />
       </bufferGeometry>
-      <pointsMaterial size={0.04} color="#fff6ec" transparent opacity={0.8} depthWrite={false} sizeAttenuation />
+      <pointsMaterial size={0.045} color="#fff6ec" transparent opacity={0.75} depthWrite={false} sizeAttenuation />
     </points>
   )
 }
@@ -124,69 +124,109 @@ function Bobbing({
   return <group ref={ref}>{children}</group>
 }
 
-/** Thematic New Year diorama — framed for mobile portrait */
+/** Walks left↔right along z line, facing travel direction */
+function Walker({
+  children,
+  xMin,
+  xMax,
+  z,
+  y = -0.72,
+  speed = 0.35,
+  phase = 0,
+}: {
+  children: ReactNode
+  xMin: number
+  xMax: number
+  z: number
+  y?: number
+  speed?: number
+  phase?: number
+}) {
+  const ref = useRef<Group>(null)
+  useFrame(({ clock }) => {
+    if (!ref.current) return
+    const t = clock.elapsedTime * speed + phase
+    const span = xMax - xMin
+    const ping = (Math.sin(t) + 1) / 2
+    const x = xMin + ping * span
+    const dx = Math.cos(t)
+    ref.current.position.set(x, y, z)
+    ref.current.rotation.y = dx >= 0 ? Math.PI / 2 : -Math.PI / 2
+    ref.current.position.y = y + Math.abs(Math.sin(t * 4)) * 0.025
+  })
+  return <group ref={ref}>{children}</group>
+}
+
+/** Full-viewport festive diorama behind the board — trees & walkers around the field */
 function SceneContent() {
   return (
     <>
       <TransparentClear />
-      {/* Cool night light, not white studio */}
-      <ambientLight intensity={0.35} color="#b7c4ff" />
-      <directionalLight position={[2.5, 5, 3]} intensity={0.95} color="#ffe0b8" />
-      <pointLight position={[-2, 2.2, 1.5]} intensity={1.15} color="#ff7a6e" distance={8} />
-      <pointLight position={[2.2, 2.8, 0.5]} intensity={0.7} color="#7dffb3" distance={7} />
-      <spotLight position={[0, 4.5, 2]} angle={0.55} penumbra={0.7} intensity={0.85} color="#ffd27a" />
+      <ambientLight intensity={0.4} color="#b7c4ff" />
+      <directionalLight position={[3, 6, 4]} intensity={1.05} color="#ffe0b8" />
+      <pointLight position={[-3, 2.4, 1.2]} intensity={1.2} color="#ff7a6e" distance={10} />
+      <pointLight position={[3, 3, 0.8]} intensity={0.85} color="#7dffb3" distance={9} />
+      <spotLight position={[0, 5.5, 2.5]} angle={0.65} penumbra={0.75} intensity={0.9} color="#ffd27a" />
 
-      {/* Snow ground */}
+      {/* Wide snow ground — visible around translucent UI */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.72, 0]} receiveShadow>
-        <circleGeometry args={[3.2, 48]} />
+        <circleGeometry args={[5.2, 64]} />
         <meshStandardMaterial color="#e8eef8" roughness={0.92} metalness={0.05} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.71, 0]}>
-        <ringGeometry args={[1.6, 2.6, 48]} />
-        <meshStandardMaterial color="#d5deee" roughness={1} transparent opacity={0.55} />
+        <ringGeometry args={[2.2, 4.2, 64]} />
+        <meshStandardMaterial color="#d5deee" roughness={1} transparent opacity={0.5} />
       </mesh>
 
-      {/* Left tree */}
-      <Bobbing amp={0.035} speed={0.85}>
-        <Model path="tree-decorated.glb" scale={1.05} position={[-1.25, -0.72, -0.15]} rotation={[0, 0.55, 0]} />
+      {/* Tall trees flanking the play field (sides + back) */}
+      <Bobbing amp={0.04} speed={0.8}>
+        <Model path="tree-decorated.glb" scale={1.35} position={[-2.35, -0.72, -0.4]} rotation={[0, 0.7, 0]} />
       </Bobbing>
-      {/* Right tree */}
-      <Bobbing amp={0.03} speed={1}>
-        <Model path="tree-decorated-snow.glb" scale={0.88} position={[1.35, -0.72, -0.25]} rotation={[0, -0.65, 0]} />
+      <Bobbing amp={0.035} speed={0.95}>
+        <Model path="tree-decorated-snow.glb" scale={1.2} position={[2.45, -0.72, -0.55]} rotation={[0, -0.75, 0]} />
+      </Bobbing>
+      <Bobbing amp={0.03} speed={0.7}>
+        <Model path="tree-decorated.glb" scale={0.95} position={[-1.7, -0.72, -1.55]} rotation={[0, 0.2, 0]} />
+      </Bobbing>
+      <Bobbing amp={0.028} speed={1.05}>
+        <Model path="tree-decorated-snow.glb" scale={0.85} position={[1.85, -0.72, -1.65]} rotation={[0, -0.3, 0]} />
+      </Bobbing>
+      <Bobbing amp={0.025} speed={0.6}>
+        <Model path="tree-decorated.glb" scale={0.7} position={[0.15, -0.72, -2.1]} rotation={[0, 0.9, 0]} />
       </Bobbing>
 
-      {/* Snowman front-center-left */}
-      <Float speed={1.2} rotationIntensity={0.08} floatIntensity={0.2}>
-        <Model path="snowman-hat.glb" scale={0.72} position={[-0.2, -0.72, 0.75]} rotation={[0, 0.25, 0]} />
-      </Float>
+      {/* Snowman strolling in front of the field */}
+      <Walker xMin={-1.6} xMax={1.5} z={1.55} speed={0.28} phase={0.4}>
+        <Model path="snowman-hat.glb" scale={0.62} />
+      </Walker>
 
-      {/* Gift pile front-right */}
+      {/* Reindeer pacing behind / side */}
+      <Walker xMin={-2.0} xMax={2.0} z={-0.95} speed={0.22} phase={1.8}>
+        <Model path="reindeer.glb" scale={0.42} />
+      </Walker>
+
+      {/* Gift pile — lower-right, peeks under board edge */}
       <Float speed={1.5} rotationIntensity={0.12} floatIntensity={0.28}>
-        <Model path="present-a-cube.glb" scale={0.58} position={[0.55, -0.7, 0.9]} />
+        <Model path="present-a-cube.glb" scale={0.52} position={[1.55, -0.7, 1.15]} />
       </Float>
       <Float speed={1.35} rotationIntensity={0.1} floatIntensity={0.25}>
-        <Model path="present-b-cube.glb" scale={0.48} position={[0.9, -0.7, 0.65]} rotation={[0, 0.7, 0]} />
+        <Model path="present-b-cube.glb" scale={0.42} position={[1.95, -0.7, 0.85]} rotation={[0, 0.7, 0]} />
       </Float>
       <Float speed={1.45} rotationIntensity={0.14} floatIntensity={0.3}>
-        <Model path="present-a-rectangle.glb" scale={0.5} position={[0.35, -0.7, 1.05]} rotation={[0, -0.35, 0]} />
+        <Model path="present-a-rectangle.glb" scale={0.45} position={[-1.75, -0.7, 1.2]} rotation={[0, -0.5, 0]} />
       </Float>
-
       <Float speed={1.8} rotationIntensity={0.25} floatIntensity={0.35}>
-        <Model path="candy-cane-red.glb" scale={0.48} position={[0.15, -0.45, 1.15]} rotation={[0.15, 0.4, 0.1]} />
+        <Model path="candy-cane-red.glb" scale={0.45} position={[-1.35, -0.42, 1.35]} rotation={[0.15, 0.4, 0.1]} />
       </Float>
 
-      {/* Reindeer mid-right */}
-      <Bobbing amp={0.04} speed={0.65}>
-        <Model path="reindeer.glb" scale={0.48} position={[0.95, -0.72, 0.15]} rotation={[0, -1.05, 0]} />
-      </Bobbing>
-
-      <SpinningSnowflake position={[-0.95, 1.05, 0.6]} speed={0.75} size={0.28} />
-      <SpinningSnowflake position={[1.05, 1.2, 0.35]} speed={1.05} size={0.22} path="snowflake-b.glb" />
-      <SpinningSnowflake position={[0.05, 1.45, 0.1]} speed={0.9} size={0.26} />
-      <SpinningSnowflake position={[-0.4, 0.85, 1.1]} speed={1.2} size={0.18} path="snowflake-b.glb" />
+      <SpinningSnowflake position={[-2.1, 1.35, 0.4]} speed={0.75} size={0.32} />
+      <SpinningSnowflake position={[2.2, 1.5, 0.2]} speed={1.05} size={0.26} path="snowflake-b.glb" />
+      <SpinningSnowflake position={[-0.9, 1.85, -0.6]} speed={0.9} size={0.28} />
+      <SpinningSnowflake position={[1.0, 1.7, -0.4]} speed={1.2} size={0.2} path="snowflake-b.glb" />
+      <SpinningSnowflake position={[0.2, 2.1, 0.5]} speed={0.85} size={0.24} />
 
       <FallingSnow />
-      <ContactShadows position={[0, -0.715, 0]} opacity={0.45} scale={6} blur={2.2} far={2.5} color="#1a1024" />
+      <ContactShadows position={[0, -0.715, 0]} opacity={0.4} scale={9} blur={2.4} far={3} color="#1a1024" />
     </>
   )
 }
@@ -207,7 +247,7 @@ export function Scene3D() {
     <div className="scene3d-layer" aria-hidden>
       <Canvas
         dpr={[1, 1.5]}
-        camera={{ position: [0, 1.15, 3.6], fov: 36, near: 0.1, far: 40 }}
+        camera={{ position: [0, 2.05, 5.4], fov: 38, near: 0.1, far: 50 }}
         gl={{ alpha: true, antialias: true, premultipliedAlpha: false, powerPreference: 'high-performance' }}
         onCreated={({ gl }) => {
           gl.setClearColor(0x000000, 0)

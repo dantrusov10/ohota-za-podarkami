@@ -113,8 +113,25 @@ export function AdminView() {
         <h1 className="display hero-title" style={{ margin: 0 }}>
           Админ
         </h1>
-        <div className="row">
-          <button type="button" className="btn btn-primary" onClick={() => setView('home')}>
+        <div className="row" style={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              window.location.hash = 'minigames'
+              setView('minigames')
+            }}
+          >
+            Мини-игры
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              window.location.hash = ''
+              setView('home')
+            }}
+          >
             К игре
           </button>
           <button type="button" className="btn btn-ghost" onClick={logoutAdmin}>
