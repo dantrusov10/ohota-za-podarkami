@@ -1,14 +1,24 @@
 # Звук и музыка
 
-## Реализация сейчас
-Синтез на **Web Audio API** (без внешних треков/лицензий):
-- ambient pad + редкие колокольчики
-- SFX: выбор поля, открытие, hit, miss, гарантия
-- кнопка ♪ / × на игровом экране (`soundEnabled` в конфиге)
+## Сейчас в билде
 
-Звук стартует после первого тапа (политика браузеров).
+| Файл | Назначение |
+|------|------------|
+| `public/audio/music.mp3` | Фоновый loop (CC0: AERIS «Afterglow Vast») |
+| `public/audio/*.wav` | SFX: tap, select, open, hit, miss, guarantee |
+| `public/audio/ambient.wav` | fallback loop |
 
-## Дальше (если захотим «дороже»)
-- Короткие loop’ы festive ambient (cc0) через Howler
-- Отдельные one-shot wav для unwrap / confetti
-- Динамика: тише ambient на модалке hit, louder bells на гарантии НГ/ДР
+Плеер: **Howler**. Кнопка ♪ / ×. Старт после первого тапа (autoplay policy).
+
+## Поведение
+
+- Music loop тихо под сценой (~0.28)
+- На hit / guarantee — ярче one-shot поверх
+- Mute режет и music, и SFX
+
+## Лицензии
+
+- Music: CC0 1.0 (public domain dedication), без обязательного атрибута  
+- SFX: сгенерированы для проекта (свои)
+
+Источник музыки: https://github.com/farmmer938-lgtm/aeris-cc0-music

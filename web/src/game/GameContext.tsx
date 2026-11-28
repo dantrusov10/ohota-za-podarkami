@@ -168,6 +168,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       if (!canShoot) return
       const cell = state.cells.find((c) => c.coordinate === coordinate)
       if (!cell || cell.isRevealed) return
+      gameAudio.playTap()
       gameAudio.playSelect()
       setSelected(coordinate)
     },
