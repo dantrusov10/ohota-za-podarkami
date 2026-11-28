@@ -15,17 +15,17 @@ export function MagicalParticles() {
       fpsLimit: 48,
       detectRetina: true,
       particles: {
-        number: { value: 55, density: { enable: true } },
-        color: { value: ['#ffc857', '#ffb4a2', '#ff7a6e', '#b7a7ff', '#fff6ec', '#9ec9ff'] },
+        number: { value: 70, density: { enable: true } },
+        color: { value: ['#ffc857', '#ff3b4a', '#ffb4a2', '#7dffb3', '#b7a7ff', '#fff6ec'] },
         shape: { type: 'circle' },
         opacity: {
-          value: { min: 0.2, max: 0.85 },
-          animation: { enable: true, speed: 0.7, sync: false },
+          value: { min: 0.25, max: 0.9 },
+          animation: { enable: true, speed: 0.8, sync: false },
         },
-        size: { value: { min: 1, max: 3.2 } },
+        size: { value: { min: 1.2, max: 3.6 } },
         move: {
           enable: true,
-          speed: { min: 0.2, max: 0.7 },
+          speed: { min: 0.25, max: 0.85 },
           direction: 'top',
           outModes: { default: 'out' },
         },

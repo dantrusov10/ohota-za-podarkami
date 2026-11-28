@@ -23,6 +23,23 @@ function ResultSheet({
   )
 }
 
+function SnowBurst() {
+  return (
+    <div className="modal-snow" aria-hidden>
+      {Array.from({ length: 18 }, (_, i) => (
+        <motion.span
+          key={i}
+          className="modal-snowflake"
+          style={{ left: `${(i * 17) % 100}%` }}
+          initial={{ y: -20, opacity: 0 }}
+          animate={{ y: [0, 120 + (i % 5) * 20], opacity: [0, 1, 0], rotate: 200 }}
+          transition={{ duration: 1.6 + (i % 4) * 0.2, delay: i * 0.04, ease: 'easeOut' }}
+        />
+      ))}
+    </div>
+  )
+}
+
 export function ConfirmModal() {
   const { selected, clearSelected, confirmShot, lastResult } = useGame()
 
@@ -37,16 +54,16 @@ export function ConfirmModal() {
           onClick={clearSelected}
         >
           <motion.div
-            className="modal-sheet"
-            initial={{ y: 56, opacity: 0, scale: 0.96 }}
+            className="modal-sheet confirm-sheet"
+            initial={{ y: 56, opacity: 0, scale: 0.94 }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 40, opacity: 0 }}
             transition={{ type: 'spring', stiffness: 280, damping: 24 }}
             onClick={(e) => e.stopPropagation()}
           >
-            <p className="status-chip ready">Выстрел</p>
+            <p className="status-chip ready">Новогодний выстрел</p>
             <h2 className="display" style={{ margin: '14px 0 8px', fontSize: 34 }}>
-              Координата {selected}?
+              Поле {selected}?
             </h2>
             <p className="muted hero-sub">После открытия изменить выбор нельзя.</p>
             <div className="row" style={{ marginTop: 20 }}>
@@ -62,7 +79,7 @@ export function ConfirmModal() {
                   if (cell?.outcome === 'hit') fireHitConfetti()
                 }}
               >
-                Открыть
+                Открыть подарок
               </button>
             </div>
           </motion.div>
@@ -83,7 +100,7 @@ export function ResultModal() {
     if (lastResult?.outcome === 'hit') {
       fireHitConfetti()
       setShowLottie(true)
-      const t = window.setTimeout(() => setShowLottie(false), 2200)
+      const t = window.setTimeout(() => setShowLottie(false), 2400)
       return () => window.clearTimeout(t)
     }
     setShowLottie(false)
@@ -103,18 +120,26 @@ export function ResultModal() {
             active
             className={lastResult.outcome === 'hit' ? 'hit-sheet' : 'miss-sheet'}
           >
+            <SnowBurst />
             {lastResult.outcome === 'hit' ? (
               <>
-                <p className="status-chip ready">Попадание</p>
+                <p className="status-chip ready">Попадание!</p>
                 <FestiveGift big />
                 <h2 className="display" style={{ margin: '4px 0 8px', fontSize: 32, textAlign: 'center' }}>
-                  Удача на твоей стороне
+                  Новогодняя удача!
                 </h2>
                 <p className="muted hero-sub" style={{ textAlign: 'center' }}>
                   Под ёлкой ждёт коробка. Возьми её и открой сюрприз.
                 </p>
                 <div style={{ margin: '18px 0', textAlign: 'center' }}>
-                  <span className="packaging-pill">Коробка {prize?.packagingId ?? '—'}</span>
+                  <motion.span
+                    className="packaging-pill"
+                    initial={{ scale: 0.6, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ delay: 0.35, type: 'spring', stiffness: 260, damping: 12 }}
+                  >
+                    Коробка {prize?.packagingId ?? '—'}
+                  </motion.span>
                 </div>
               </>
             ) : (
@@ -122,15 +147,15 @@ export function ResultModal() {
                 <p className="status-chip">Мимо</p>
                 <motion.div
                   className="miss-ring"
-                  initial={{ scale: 0.7, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
+                  initial={{ scale: 0.7, opacity: 0, rotate: -20 }}
+                  animate={{ scale: 1, opacity: 1, rotate: 0 }}
                   transition={{ type: 'spring', stiffness: 200, damping: 14 }}
                 />
                 <h2 className="display" style={{ margin: '8px 0 8px', fontSize: 32, textAlign: 'center' }}>
-                  Эта координата пустая
+                  Это поле пустое
                 </h2>
                 <p className="muted hero-sub" style={{ textAlign: 'center' }}>
-                  Ничего страшного — завтра новая сцена и новая попытка.
+                  Ничего страшного — завтра новая попытка и новый шанс на подарок.
                 </p>
               </>
             )}
@@ -171,17 +196,18 @@ export function GuaranteeModal() {
           exit={{ opacity: 0 }}
         >
           <ResultSheet active className="guarantee-sheet">
+            <SnowBurst />
             {showPrompt ? (
               <>
                 <p className="status-chip ready">
-                  {prize.guaranteeDate?.endsWith('01-01') ? 'Новый год' : 'День рождения'}
+                  {prize.guaranteeDate?.endsWith('01-01') ? 'С Новым годом!' : 'С днём рождения!'}
                 </p>
                 <FestiveGift big />
                 <h2 className="display" style={{ margin: '4px 0 8px', fontSize: 32, textAlign: 'center' }}>
                   Сегодня подарок гарантирован
                 </h2>
                 <p className="muted hero-sub" style={{ textAlign: 'center' }}>
-                  Без координат и промахов — просто потому что ты заслуживаешь.
+                  Без выстрелов и промахов — просто потому что ты заслуживаешь.
                 </p>
                 <div style={{ margin: '18px 0', textAlign: 'center' }}>
                   <span className="packaging-pill">Коробка {prize.packagingId}</span>

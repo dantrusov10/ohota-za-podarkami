@@ -18,7 +18,7 @@ export function HomeView() {
   const taps = useRef(0)
   const tapTimer = useRef<number | null>(null)
 
-  let statusText = 'Выбери координату и открой клетку'
+  let statusText = 'Выбери поле и открой клетку'
   let chip = 'ready'
   if (!state.config.setupComplete) {
     statusText = 'Игра ещё не запущена — зайди в админку'
@@ -56,10 +56,16 @@ export function HomeView() {
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-      className="stack"
+      className="stack home-festive"
     >
       <header onClick={openAdminSecret} style={{ cursor: 'default', userSelect: 'none' }}>
-        <p className="kicker">Для {state.config.playerName}</p>
+        <motion.p
+          className="kicker kicker-glow"
+          animate={{ opacity: [0.65, 1, 0.65] }}
+          transition={{ duration: 2.8, repeat: Infinity }}
+        >
+          Для {state.config.playerName} · Новый год
+        </motion.p>
         <h1 className="display hero-title">{state.config.title}</h1>
         <p className="hero-sub muted">
           {formatRuDateFull(today)}
@@ -68,7 +74,12 @@ export function HomeView() {
         </p>
       </header>
 
-      <div className="card">
+      <motion.div
+        className="card card-festive"
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.12 }}
+      >
         <Garland lit={lit} total={total} />
         <div style={{ marginTop: 14 }}>
           <span className={`status-chip ${chip}`}>{statusText}</span>
@@ -91,7 +102,7 @@ export function HomeView() {
             <span>коробки</span>
           </div>
         </div>
-      </div>
+      </motion.div>
 
       <Board />
     </motion.div>

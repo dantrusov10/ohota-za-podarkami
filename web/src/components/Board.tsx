@@ -11,7 +11,7 @@ export function Board() {
 
   const onCellClick = (coordinate: string, revealed: boolean) => {
     if (revealed) {
-      setHint('Эта клетка уже открыта')
+      setHint('Это поле уже открыто')
       window.setTimeout(() => setHint(null), 1600)
       return
     }
@@ -25,6 +25,8 @@ export function Board() {
 
   return (
     <div className="board-wrap">
+      <div className="board-holly board-holly-l" aria-hidden />
+      <div className="board-holly board-holly-r" aria-hidden />
       <AnimatePresence>
         {hint && (
           <motion.div
@@ -47,7 +49,7 @@ export function Board() {
         {ROWS.map((r) => (
           <Fragment key={`row-${r}`}>
             <div className="board-row">{r}</div>
-            {COLS.map((c) => {
+            {COLS.map((c, colIdx) => {
               const coordinate = `${c}${r}`
               const cell = byCoord.get(coordinate)!
               const revealed = cell.isRevealed
@@ -68,15 +70,24 @@ export function Board() {
                   type="button"
                   className={cls}
                   style={{ touchAction: 'manipulation', zIndex: 2 }}
-                  whileHover={revealed || locked ? undefined : { y: -3 }}
+                  initial={{ opacity: 0, scale: 0.82, y: 10 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  transition={{
+                    delay: 0.03 * ((r - 1) * 7 + colIdx),
+                    type: 'spring',
+                    stiffness: 280,
+                    damping: 18,
+                  }}
+                  whileHover={revealed || locked ? undefined : { y: -4, scale: 1.04 }}
                   whileTap={revealed ? undefined : { scale: 0.94 }}
                   onClick={() => onCellClick(coordinate, revealed)}
-                  aria-label={`Клетка ${coordinate}${revealed ? `, ${cell.outcome}` : ''}`}
+                  aria-label={`Поле ${coordinate}${revealed ? `, ${cell.outcome}` : ''}`}
                 >
                   {!revealed && (
                     <>
                       <span className="cell-sheen" />
                       <span className="seal" />
+                      <span className="cell-twinkle" />
                     </>
                   )}
                   <span className="cell-face">

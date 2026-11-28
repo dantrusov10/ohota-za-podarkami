@@ -1,6 +1,6 @@
 import confetti from 'canvas-confetti'
 
-const palette = ['#ff7a6e', '#ffb4a2', '#ffc857', '#b7a7ff', '#9ec9ff', '#fff6ec', '#e889b0']
+const palette = ['#ff3b4a', '#ffc857', '#fff6ec', '#7dffb3', '#ff7a6e', '#b7a7ff', '#ffd15a', '#9ec9ff']
 
 export function fireHitConfetti() {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -14,46 +14,46 @@ export function fireHitConfetti() {
   }
 
   burst({
-    particleCount: 70,
-    spread: 78,
-    startVelocity: 42,
-    gravity: 0.85,
-    scalar: 0.95,
+    particleCount: 110,
+    spread: 86,
+    startVelocity: 48,
+    gravity: 0.8,
+    scalar: 1.05,
     origin: { y: 0.62 },
   })
 
   window.setTimeout(() => {
-    burst({ particleCount: 28, angle: 60, spread: 52, origin: { x: 0.05, y: 0.7 }, scalar: 0.8 })
-    burst({ particleCount: 28, angle: 120, spread: 52, origin: { x: 0.95, y: 0.7 }, scalar: 0.8 })
-  }, 160)
+    burst({ particleCount: 40, angle: 60, spread: 58, origin: { x: 0.02, y: 0.72 }, scalar: 0.9 })
+    burst({ particleCount: 40, angle: 120, spread: 58, origin: { x: 0.98, y: 0.72 }, scalar: 0.9 })
+  }, 140)
 
   window.setTimeout(() => {
     burst({
-      particleCount: 18,
+      particleCount: 28,
       spread: 360,
-      startVelocity: 18,
-      ticks: 120,
-      gravity: 0.5,
-      origin: { x: 0.5, y: 0.45 },
-      shapes: ['circle'],
-      scalar: 0.6,
+      startVelocity: 22,
+      ticks: 140,
+      gravity: 0.45,
+      origin: { x: 0.5, y: 0.4 },
+      shapes: ['circle', 'square'],
+      scalar: 0.7,
     })
   }, 280)
 }
 
 export function fireGuaranteeConfetti() {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  const end = Date.now() + 1400
+  const end = Date.now() + 1600
   const frame = () => {
     void confetti({
-      particleCount: 4,
-      startVelocity: 26,
+      particleCount: 5,
+      startVelocity: 30,
       spread: 360,
-      ticks: 80,
-      gravity: 0.7,
+      ticks: 90,
+      gravity: 0.65,
       origin: { x: Math.random(), y: Math.random() * 0.35 },
       colors: palette,
-      scalar: 0.9,
+      scalar: 1,
     })
     if (Date.now() < end) requestAnimationFrame(frame)
   }
