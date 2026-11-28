@@ -1,6 +1,6 @@
 import { Suspense, useMemo, useRef, type ReactNode } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Float, ContactShadows, useGLTF } from '@react-three/drei'
+import { ContactShadows, useGLTF } from '@react-three/drei'
 import type { Group } from 'three'
 import * as THREE from 'three'
 
@@ -105,34 +105,59 @@ function FallingSnow() {
   )
 }
 
-function Bobbing({
+/** Tree: wind sway on Z, not floating bob */
+function TreeSway({
   children,
-  amp = 0.05,
-  speed = 1,
+  amp = 0.04,
+  speed = 0.55,
+  phase = 0,
 }: {
   children: ReactNode
   amp?: number
   speed?: number
+  phase?: number
 }) {
   const ref = useRef<Group>(null)
-  const y0 = useRef<number | null>(null)
   useFrame(({ clock }) => {
     if (!ref.current) return
-    if (y0.current == null) y0.current = ref.current.position.y
-    ref.current.position.y = y0.current + Math.sin(clock.elapsedTime * speed) * amp
+    const t = clock.elapsedTime * speed + phase
+    ref.current.rotation.z = Math.sin(t) * amp
+    ref.current.rotation.x = Math.sin(t * 0.7 + 1.2) * amp * 0.35
   })
   return <group ref={ref}>{children}</group>
 }
 
-/** Walks left↔right along z line, facing travel direction */
+/** Gift: soft settle on snow, tiny rotation — grounded */
+function GiftIdle({
+  children,
+  phase = 0,
+}: {
+  children: ReactNode
+  phase?: number
+}) {
+  const ref = useRef<Group>(null)
+  useFrame(({ clock }) => {
+    if (!ref.current) return
+    const t = clock.elapsedTime * 0.9 + phase
+    ref.current.position.y = Math.sin(t) * 0.012
+    ref.current.rotation.y = Math.sin(t * 0.45) * 0.04
+  })
+  return <group ref={ref}>{children}</group>
+}
+
+/**
+ * Walk with ease-in-out path, pause+turn at ends, lean & waddle —
+ * not a sliding statue.
+ */
 function Walker({
   children,
   xMin,
   xMax,
   z,
   y = -0.72,
-  speed = 0.35,
+  speed = 0.18,
   phase = 0,
+  gait = 1,
 }: {
   children: ReactNode
   xMin: number
@@ -141,23 +166,52 @@ function Walker({
   y?: number
   speed?: number
   phase?: number
+  gait?: number
 }) {
   const ref = useRef<Group>(null)
-  useFrame(({ clock }) => {
+  const yaw = useRef(Math.PI / 2)
+
+  useFrame(({ clock }, dt) => {
     if (!ref.current) return
-    const t = clock.elapsedTime * speed + phase
-    const span = xMax - xMin
-    const ping = (Math.sin(t) + 1) / 2
-    const x = xMin + ping * span
-    const dx = Math.cos(t)
-    ref.current.position.set(x, y, z)
-    ref.current.rotation.y = dx >= 0 ? Math.PI / 2 : -Math.PI / 2
-    ref.current.position.y = y + Math.abs(Math.sin(t * 4)) * 0.025
+    // Triangle wave 0→1→0 with flat pauses near ends
+    const raw = (clock.elapsedTime * speed + phase) % 2
+    let u: number
+    let moving: number
+    if (raw < 0.12) {
+      u = 0
+      moving = 0
+    } else if (raw < 0.88) {
+      const t = (raw - 0.12) / 0.76
+      u = t * t * (3 - 2 * t)
+      moving = 1
+    } else if (raw < 1.12) {
+      u = 1
+      moving = 0
+    } else if (raw < 1.88) {
+      const t = (raw - 1.12) / 0.76
+      u = 1 - t * t * (3 - 2 * t)
+      moving = 1
+    } else {
+      u = 0
+      moving = 0
+    }
+
+    const x = xMin + u * (xMax - xMin)
+    const dir = raw < 1 ? 1 : -1
+    const targetYaw = dir >= 0 ? Math.PI / 2 : -Math.PI / 2
+    yaw.current = THREE.MathUtils.damp(yaw.current, targetYaw, 6, dt)
+
+    const bob = moving * Math.abs(Math.sin(clock.elapsedTime * 7.5 * gait)) * 0.04
+    const lean = moving * dir * 0.08
+    const roll = moving * Math.sin(clock.elapsedTime * 7.5 * gait) * 0.06
+
+    ref.current.position.set(x, y + bob, z)
+    ref.current.rotation.set(roll * 0.3, yaw.current, lean)
   })
+
   return <group ref={ref}>{children}</group>
 }
 
-/** Full-viewport festive diorama behind the board — trees & walkers around the field */
 function SceneContent() {
   return (
     <>
@@ -168,7 +222,6 @@ function SceneContent() {
       <pointLight position={[3, 3, 0.8]} intensity={0.85} color="#7dffb3" distance={9} />
       <spotLight position={[0, 5.5, 2.5]} angle={0.65} penumbra={0.75} intensity={0.9} color="#ffd27a" />
 
-      {/* Wide snow ground — visible around translucent UI */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.72, 0]} receiveShadow>
         <circleGeometry args={[5.2, 64]} />
         <meshStandardMaterial color="#e8eef8" roughness={0.92} metalness={0.05} />
@@ -178,46 +231,42 @@ function SceneContent() {
         <meshStandardMaterial color="#d5deee" roughness={1} transparent opacity={0.5} />
       </mesh>
 
-      {/* Tall trees flanking the play field (sides + back) */}
-      <Bobbing amp={0.04} speed={0.8}>
+      <TreeSway amp={0.045} speed={0.5} phase={0}>
         <Model path="tree-decorated.glb" scale={1.35} position={[-2.35, -0.72, -0.4]} rotation={[0, 0.7, 0]} />
-      </Bobbing>
-      <Bobbing amp={0.035} speed={0.95}>
+      </TreeSway>
+      <TreeSway amp={0.038} speed={0.62} phase={1.4}>
         <Model path="tree-decorated-snow.glb" scale={1.2} position={[2.45, -0.72, -0.55]} rotation={[0, -0.75, 0]} />
-      </Bobbing>
-      <Bobbing amp={0.03} speed={0.7}>
+      </TreeSway>
+      <TreeSway amp={0.03} speed={0.45} phase={2.1}>
         <Model path="tree-decorated.glb" scale={0.95} position={[-1.7, -0.72, -1.55]} rotation={[0, 0.2, 0]} />
-      </Bobbing>
-      <Bobbing amp={0.028} speed={1.05}>
+      </TreeSway>
+      <TreeSway amp={0.032} speed={0.58} phase={0.7}>
         <Model path="tree-decorated-snow.glb" scale={0.85} position={[1.85, -0.72, -1.65]} rotation={[0, -0.3, 0]} />
-      </Bobbing>
-      <Bobbing amp={0.025} speed={0.6}>
+      </TreeSway>
+      <TreeSway amp={0.025} speed={0.4} phase={2.8}>
         <Model path="tree-decorated.glb" scale={0.7} position={[0.15, -0.72, -2.1]} rotation={[0, 0.9, 0]} />
-      </Bobbing>
+      </TreeSway>
 
-      {/* Snowman strolling in front of the field */}
-      <Walker xMin={-1.6} xMax={1.5} z={1.55} speed={0.28} phase={0.4}>
+      <Walker xMin={-1.55} xMax={1.45} z={1.55} speed={0.16} phase={0.2} gait={0.95}>
         <Model path="snowman-hat.glb" scale={0.62} />
       </Walker>
 
-      {/* Reindeer pacing behind / side */}
-      <Walker xMin={-2.0} xMax={2.0} z={-0.95} speed={0.22} phase={1.8}>
+      <Walker xMin={-2.0} xMax={2.0} z={-0.95} speed={0.13} phase={1.1} gait={1.15}>
         <Model path="reindeer.glb" scale={0.42} />
       </Walker>
 
-      {/* Gift pile — lower-right, peeks under board edge */}
-      <Float speed={1.5} rotationIntensity={0.12} floatIntensity={0.28}>
+      <GiftIdle phase={0}>
         <Model path="present-a-cube.glb" scale={0.52} position={[1.55, -0.7, 1.15]} />
-      </Float>
-      <Float speed={1.35} rotationIntensity={0.1} floatIntensity={0.25}>
+      </GiftIdle>
+      <GiftIdle phase={1.2}>
         <Model path="present-b-cube.glb" scale={0.42} position={[1.95, -0.7, 0.85]} rotation={[0, 0.7, 0]} />
-      </Float>
-      <Float speed={1.45} rotationIntensity={0.14} floatIntensity={0.3}>
+      </GiftIdle>
+      <GiftIdle phase={2.1}>
         <Model path="present-a-rectangle.glb" scale={0.45} position={[-1.75, -0.7, 1.2]} rotation={[0, -0.5, 0]} />
-      </Float>
-      <Float speed={1.8} rotationIntensity={0.25} floatIntensity={0.35}>
+      </GiftIdle>
+      <GiftIdle phase={0.6}>
         <Model path="candy-cane-red.glb" scale={0.45} position={[-1.35, -0.42, 1.35]} rotation={[0.15, 0.4, 0.1]} />
-      </Float>
+      </GiftIdle>
 
       <SpinningSnowflake position={[-2.1, 1.35, 0.4]} speed={0.75} size={0.32} />
       <SpinningSnowflake position={[2.2, 1.5, 0.2]} speed={1.05} size={0.26} path="snowflake-b.glb" />

@@ -15,6 +15,7 @@ const PLAYLIST = [
 ] as const
 
 const FALLBACK_MUSIC = ['audio/music-box.wav', 'audio/music.wav', 'audio/ambient.wav'] as const
+const MUSIC_VOL = 0.42
 
 class GameAudio {
   private unlocked = false
@@ -26,6 +27,9 @@ class GameAudio {
   private sfx: Record<string, Howl> = {}
   private ready = false
   private chimeTimer: number | null = null
+  private nextTimer: number | null = null
+  private ducked = false
+  private targetVol = MUSIC_VOL
 
   private ensureSfx() {
     if (Object.keys(this.sfx).length) return
@@ -48,11 +52,41 @@ class GameAudio {
       volume: 0,
       html5: true,
       preload: true,
-      onplayerror: (_id, _err) => {
+      onplayerror: () => {
         const h = this.currentTrack()
-        h?.once('unlock', () => h.play())
+        h?.once('unlock', () => {
+          h.play()
+          this.scheduleNext(h)
+        })
       },
     })
+  }
+
+  private clearNextTimer() {
+    if (this.nextTimer != null) {
+      window.clearTimeout(this.nextTimer)
+      this.nextTimer = null
+    }
+  }
+
+  /** Backup for html5: Howler sometimes skips the `end` event in a long-lived tab */
+  private scheduleNext(h: Howl) {
+    this.clearNextTimer()
+    if (this.usingFallback) return
+    const kick = () => {
+      const dur = h.duration()
+      if (!dur || !Number.isFinite(dur) || dur <= 0) return
+      const ms = Math.max(500, dur * 1000 - 200)
+      this.clearNextTimer()
+      this.nextTimer = window.setTimeout(() => {
+        this.nextTimer = null
+        if (!this.enabled) return
+        if (this.currentTrack() !== h) return
+        this.playNext()
+      }, ms)
+    }
+    if (h.state() === 'loaded') kick()
+    else h.once('load', kick)
   }
 
   private ensureMusic() {
@@ -75,6 +109,7 @@ class GameAudio {
   private fallbackToMusicBox() {
     if (this.usingFallback) return
     this.usingFallback = true
+    this.clearNextTimer()
     this.tracks.forEach((t) => {
       try {
         t.unload()
@@ -92,14 +127,36 @@ class GameAudio {
     return this.tracks[this.trackIndex] ?? null
   }
 
+  private applyVol(h: Howl, vol: number, fadeMs = 0) {
+    const v = this.ducked ? Math.min(vol, 0.06) : vol
+    if (fadeMs > 0) h.fade(h.volume(), v, fadeMs)
+    else h.volume(v)
+  }
+
   private playNext() {
-    if (!this.enabled || this.usingFallback) return
+    if (!this.enabled) return
+    if (this.usingFallback) {
+      const only = this.tracks[0]
+      if (only && !only.playing()) {
+        only.volume(0)
+        only.play()
+        this.applyVol(only, this.targetVol, 600)
+      }
+      return
+    }
+    const prev = this.currentTrack()
+    try {
+      prev?.stop()
+    } catch {
+      /* ignore */
+    }
     this.trackIndex = (this.trackIndex + 1) % this.tracks.length
     const next = this.currentTrack()
     if (!next) return
     next.volume(0)
     next.play()
-    next.fade(0, 0.42, 900)
+    this.applyVol(next, this.targetVol, 900)
+    this.scheduleNext(next)
   }
 
   async unlock() {
@@ -124,6 +181,14 @@ class GameAudio {
     Howler.mute(!on)
     if (!on) this.stopAmbient()
     else this.startAmbient()
+  }
+
+  /** Soft-mute bed music (rhythm / focus minigames) */
+  duckMusic(on: boolean) {
+    this.ducked = on
+    const m = this.currentTrack()
+    if (!m || !m.playing()) return
+    this.applyVol(m, this.targetVol, 280)
   }
 
   private play(key: string) {
@@ -164,7 +229,6 @@ class GameAudio {
     this.ensureMusic()
     const m = this.currentTrack()
     if (!m) return
-    // Stop siblings so only one carol plays
     this.tracks.forEach((t, i) => {
       if (i !== this.trackIndex && t.playing()) t.stop()
     })
@@ -173,10 +237,11 @@ class GameAudio {
         m.volume(0)
         m.play()
       }
-      m.fade(m.volume(), 0.42, 1400)
+      this.applyVol(m, this.targetVol, 1400)
+      this.scheduleNext(m)
       if (this.chimeTimer == null) {
         this.chimeTimer = window.setInterval(() => {
-          if (!this.enabled || !this.chimes) return
+          if (!this.enabled || !this.chimes || this.ducked) return
           this.chimes.rate(0.9 + Math.random() * 0.25)
           this.chimes.play()
         }, 7200 + Math.random() * 3200)
@@ -187,6 +252,7 @@ class GameAudio {
   }
 
   stopAmbient() {
+    this.clearNextTimer()
     if (this.chimeTimer != null) {
       window.clearInterval(this.chimeTimer)
       this.chimeTimer = null

@@ -30,9 +30,6 @@ export function MinigameSheet() {
             <h2 className="display" style={{ margin: '10px 0 4px', fontSize: 30 }}>
               {meta.title}
             </h2>
-            <p className="muted hero-sub" style={{ marginBottom: 14 }}>
-              {meta.blurb}
-            </p>
             <MinigamePlayer
               key={`${id}-${attempt}`}
               id={id}
