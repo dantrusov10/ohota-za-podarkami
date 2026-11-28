@@ -1,0 +1,229 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
+import { isValidISODate, moscowDate } from '../lib/dates'
+import { hashPin, verifyPin } from '../lib/hash'
+import { exportState, importState, loadState, saveState } from '../lib/storage'
+import { pullRemoteState, pushRemoteState, supabaseEnabled } from '../lib/supabase'
+import {
+  canShootToday,
+  claimGuarantee,
+  createInitialState,
+  getGuaranteeForDate,
+  grantExtraShot,
+  markSetupComplete,
+  randomizeBoard,
+  revealCell,
+  shotsAllowedOnDate,
+  shotsUsedOnDate,
+  stats,
+  streakDays,
+  undoLastShotOnDate,
+} from './logic'
+import type { Cell, GameState, Prize, ViewId } from './types'
+
+interface GameContextValue {
+  state: GameState
+  view: ViewId
+  setView: (v: ViewId) => void
+  today: string
+  loading: boolean
+  syncLabel: string
+  isAdmin: boolean
+  loginAdmin: (pin: string) => Promise<boolean>
+  logoutAdmin: () => void
+  canShoot: boolean
+  shotsLeft: number
+  s: ReturnType<typeof stats>
+  streak: number
+  pendingGuarantee: Prize | null
+  selectCell: (coordinate: string) => void
+  selected: string | null
+  clearSelected: () => void
+  confirmShot: () => Cell | null
+  lastResult: Cell | null
+  clearLastResult: () => void
+  claimTodayGuarantee: () => void
+  lastClaimedGuarantee: Prize | null
+  clearGuaranteeClaimed: () => void
+  completeSetup: (pin: string) => Promise<void>
+  reshuffle: () => void
+  grantExtra: () => void
+  undoTodayShot: () => void
+  resetGame: () => void
+  downloadBackup: () => void
+  uploadBackup: (json: string) => void
+  updateConfig: (patch: Partial<GameState['config']>) => void
+  updatePrizeStatus: (id: string, status: GameState['prizes'][0]['status']) => void
+}
+
+const GameContext = createContext<GameContextValue | null>(null)
+
+export function GameProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<GameState>(() => {
+    const loaded = loadState()
+    // Чиним битую тестовую дату из localStorage (дала синий экран)
+    if (loaded.config.debugDate && !isValidISODate(loaded.config.debugDate)) {
+      loaded.config.debugDate = null
+      saveState(loaded)
+    }
+    return loaded
+  })
+  const [view, setView] = useState<ViewId>('home')
+  const [loading, setLoading] = useState(supabaseEnabled)
+  const [isAdmin, setIsAdmin] = useState(false)
+  const [selected, setSelected] = useState<string | null>(null)
+  const [lastResult, setLastResult] = useState<Cell | null>(null)
+  const [lastClaimedGuarantee, setLastClaimedGuarantee] = useState<Prize | null>(null)
+  const today =
+    state.config.debugDate && isValidISODate(state.config.debugDate)
+      ? state.config.debugDate
+      : moscowDate()
+
+  const persist = useCallback((next: GameState) => {
+    setState(next)
+    saveState(next)
+    void pushRemoteState(next)
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    async function sync() {
+      if (!supabaseEnabled) {
+        setLoading(false)
+        return
+      }
+      const remote = await pullRemoteState()
+      if (cancelled) return
+      if (remote) {
+        setState(remote)
+        saveState(remote)
+      } else {
+        await pushRemoteState(loadState())
+      }
+      setLoading(false)
+    }
+    void sync()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const canShoot = canShootToday(state, today)
+  const used = shotsUsedOnDate(state, today)
+  const allowed = shotsAllowedOnDate(state, today)
+  const s = useMemo(() => stats(state), [state])
+  const streak = useMemo(() => streakDays(state, today), [state, today])
+  const pendingGuarantee = getGuaranteeForDate(state, today)
+  const guaranteePending =
+    pendingGuarantee && !state.claimedGuarantees.includes(pendingGuarantee.id)
+      ? pendingGuarantee
+      : null
+
+  const value: GameContextValue = {
+    state,
+    view,
+    setView,
+    today,
+    loading,
+    syncLabel: supabaseEnabled ? 'Supabase' : 'Локально',
+    isAdmin,
+    loginAdmin: async (pin) => {
+      if (!state.config.adminPinHash) {
+        // first time — any pin accepted only via completeSetup
+        return false
+      }
+      const ok = await verifyPin(pin, state.config.adminPinHash)
+      setIsAdmin(ok)
+      return ok
+    },
+    logoutAdmin: () => setIsAdmin(false),
+    canShoot,
+    shotsLeft: Math.max(0, allowed - used),
+    s,
+    streak,
+    pendingGuarantee: guaranteePending,
+    selectCell: (coordinate) => {
+      if (!canShoot) return
+      const cell = state.cells.find((c) => c.coordinate === coordinate)
+      if (!cell || cell.isRevealed) return
+      setSelected(coordinate)
+    },
+    selected,
+    clearSelected: () => setSelected(null),
+    confirmShot: () => {
+      if (!selected) return null
+      try {
+        const next = revealCell(state, selected, today)
+        const cell = next.cells.find((c) => c.coordinate === selected)!
+        persist(next)
+        setLastResult(cell)
+        setSelected(null)
+        return cell
+      } catch {
+        return null
+      }
+    },
+    lastResult,
+    clearLastResult: () => setLastResult(null),
+    claimTodayGuarantee: () => {
+      if (!guaranteePending) return
+      setLastClaimedGuarantee(guaranteePending)
+      persist(claimGuarantee(state, guaranteePending.id, today))
+    },
+    lastClaimedGuarantee,
+    clearGuaranteeClaimed: () => setLastClaimedGuarantee(null),
+    completeSetup: async (pin) => {
+      const pinHash = await hashPin(pin)
+      persist(markSetupComplete(state, pinHash))
+      setIsAdmin(true)
+    },
+    reshuffle: () => persist(randomizeBoard(state)),
+    grantExtra: () => persist(grantExtraShot(state, today)),
+    undoTodayShot: () => persist(undoLastShotOnDate(state, today)),
+    resetGame: () => {
+      const fresh = createInitialState(state.config.adminPinHash)
+      fresh.config = { ...fresh.config, adminPinHash: state.config.adminPinHash, setupComplete: false }
+      persist(fresh)
+      setIsAdmin(true)
+      setView('admin')
+    },
+    downloadBackup: () => {
+      const blob = new Blob([exportState(state)], { type: 'application/json' })
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(blob)
+      a.download = `ohota-backup-${today}.json`
+      a.click()
+    },
+    uploadBackup: (json) => {
+      persist(importState(json))
+    },
+    updateConfig: (patch) => {
+      const next = { ...state.config, ...patch }
+      if (next.debugDate != null && !isValidISODate(next.debugDate)) {
+        next.debugDate = null
+      }
+      persist({ ...state, config: next })
+    },
+    updatePrizeStatus: (id, status) => {
+      persist({
+        ...state,
+        prizes: state.prizes.map((p) => (p.id === id ? { ...p, status } : p)),
+      })
+    },
+  }
+
+  return <GameContext.Provider value={value}>{children}</GameContext.Provider>
+}
+
+export function useGame() {
+  const ctx = useContext(GameContext)
+  if (!ctx) throw new Error('useGame outside provider')
+  return ctx
+}

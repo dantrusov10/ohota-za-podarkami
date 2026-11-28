@@ -1,0 +1,72 @@
+import { useEffect, useRef } from 'react'
+import { Atmosphere } from './components/Atmosphere'
+import { ConfirmModal, GuaranteeModal, ResultModal } from './components/Modals'
+import { GameProvider, useGame } from './game/GameContext'
+import { AdminView } from './views/AdminView'
+import { FinaleView } from './views/FinaleView'
+import { HomeView } from './views/HomeView'
+import { isAfterEnd } from './lib/dates'
+
+function Shell() {
+  const { view, setView, loading, state, today } = useGame()
+  const booted = useRef(false)
+
+  // Первый заход: админ / поле. Не держим игрока в финале при смене тестовой даты.
+  useEffect(() => {
+    if (booted.current) return
+    booted.current = true
+
+    const hash = window.location.hash.replace(/^#\/?/, '')
+    const wantsAdmin =
+      hash === 'admin' || new URLSearchParams(window.location.search).has('admin')
+
+    if (wantsAdmin || !state.config.setupComplete) {
+      setView('admin')
+      return
+    }
+
+    // Финал только на реальной дате после сезона, не в тест-режиме
+    if (!state.config.debugDate && isAfterEnd(today, state.config.endDate)) {
+      setView('finale')
+      return
+    }
+
+    setView('home')
+  }, [setView, state.config.setupComplete, state.config.debugDate, today, state.config.endDate])
+
+  if (loading) {
+    return (
+      <>
+        <Atmosphere />
+        <div className="app-shell" style={{ display: 'grid', placeItems: 'center' }}>
+          <p className="display" style={{ fontSize: 28 }}>
+            Собираем сцену…
+          </p>
+        </div>
+      </>
+    )
+  }
+
+  return (
+    <>
+      <Atmosphere />
+      <div className={`app-shell${view === 'home' ? ' app-shell-play' : ''}`}>
+        {view === 'home' && <HomeView />}
+        {view === 'admin' && <AdminView />}
+        {view === 'finale' && <FinaleView />}
+      </div>
+
+      <ConfirmModal />
+      <ResultModal />
+      <GuaranteeModal />
+    </>
+  )
+}
+
+export default function App() {
+  return (
+    <GameProvider>
+      <Shell />
+    </GameProvider>
+  )
+}
