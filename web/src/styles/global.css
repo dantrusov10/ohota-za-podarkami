@@ -88,58 +88,21 @@ button {
   }
 }
 
-.illust {
+.scene3d-layer {
   position: absolute;
+  inset: 0;
+  z-index: 3;
   pointer-events: none;
-  user-select: none;
-  mix-blend-mode: lighten;
-  filter: drop-shadow(0 16px 28px rgba(0, 0, 0, 0.45));
 }
 
-.prop-tree-img {
-  bottom: 2%;
-  width: min(42vw, 210px);
-  height: auto;
-  opacity: 0.95;
+.gift3d-stage {
+  width: 100%;
+  height: 168px;
+  margin: 4px auto 0;
 }
 
-.prop-tree-l {
-  left: -4%;
-  transform: scaleX(-1) rotate(-2deg);
-}
-
-.prop-tree-r {
-  right: -6%;
-  width: min(36vw, 180px);
-  opacity: 0.88;
-  transform: rotate(3deg);
-}
-
-.prop-snowman-img {
-  bottom: 1%;
-  left: 50%;
-  transform: translateX(-118%);
-  width: min(34vw, 150px);
-  height: auto;
-}
-
-.prop-gifts-img {
-  bottom: 2%;
-  left: 50%;
-  transform: translateX(8%);
-  width: min(36vw, 160px);
-  height: auto;
-  mix-blend-mode: lighten;
-}
-
-.stage-ground-soft {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 22%;
-  background: linear-gradient(180deg, transparent, rgba(8, 4, 16, 0.55));
-  z-index: 2;
+.gift3d-stage.is-big {
+  height: 210px;
 }
 
 .stage-sky {
@@ -1787,3 +1750,37 @@ button {
 .mg-ice-cell.you { background: rgba(255,200,87,0.28); }
 .mg-ice-cell.goal { background: rgba(255,93,108,0.28); }
 .mg-ice-cell.crack { background: rgba(255,80,80,0.35); border-color: #ff5d6c; }
+
+.mg-shake { animation: mg-shake 0.35s ease; }
+@keyframes mg-shake {
+  0%,100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+.mg-trash {
+  flex: 1 1 100%;
+  min-height: 44px;
+  border-radius: 14px;
+  border: 1px dashed rgba(255,246,236,0.3);
+  background: rgba(0,0,0,0.2);
+  margin-top: 4px;
+}
+.mg-trash.armed {
+  border-color: #ffc857;
+  background: rgba(255,200,87,0.15);
+}
+.mg-cup-cap {
+  display: block;
+  width: 70%;
+  height: 58%;
+  border-radius: 10px 10px 6px 6px;
+  background: linear-gradient(160deg, #8a4568, #3a1a48);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,0.2);
+}
+.mg-beat-row { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
+.mg-beat {
+  width: 12px; height: 12px; border-radius: 50%;
+  background: rgba(255,246,236,0.2);
+}
+.mg-beat.on { background: #ffc857; box-shadow: 0 0 10px #ffc857; }
+.mg-rhythm-pad.flash { filter: brightness(1.25); }

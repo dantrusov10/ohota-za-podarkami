@@ -9,10 +9,10 @@ type Props = {
   onSuccess: () => void
 }
 
-function FailBar({ onRetry }: { onRetry: () => void }) {
+function FailBar({ onRetry, text = 'Почти! Ещё раз' }: { onRetry: () => void; text?: string }) {
   return (
     <div className="mg-fail">
-      <p>Почти! Ещё раз</p>
+      <p>{text}</p>
       <button type="button" className="btn btn-primary" onClick={onRetry}>
         Снова
       </button>
@@ -20,111 +20,138 @@ function FailBar({ onRetry }: { onRetry: () => void }) {
   )
 }
 
-/** 1. Decorate tree */
+function useSuccess(onSuccess: () => void) {
+  const done = useRef(false)
+  return useCallback(() => {
+    if (done.current) return
+    done.current = true
+    gameAudio.playHit()
+    onSuccess()
+  }, [onSuccess])
+}
+
+/** 1. Decorate tree — slots + trash for junk */
 export function DecorateTreeGame({ today, onSuccess }: Omit<Props, 'id'>) {
+  const win = useSuccess(onSuccess)
   const short = isFestiveShortDay(today)
-  const slots = short
-    ? (['star', 'ball-r', 'ball-g', 'bow'] as const)
-    : (['star', 'ball-r', 'ball-g', 'ball-b', 'bow'] as const)
-  const extra = 'coal' as const
+  const slots = useMemo(
+    () =>
+      short
+        ? ([
+            { id: 'star', label: '★', hint: 'Звезда' },
+            { id: 'ball-r', label: '🔴', hint: 'Красный' },
+            { id: 'ball-g', label: '🟢', hint: 'Зелёный' },
+            { id: 'bow', label: '🎀', hint: 'Бант' },
+          ] as const)
+        : ([
+            { id: 'star', label: '★', hint: 'Звезда' },
+            { id: 'ball-r', label: '🔴', hint: 'Красный' },
+            { id: 'ball-g', label: '🟢', hint: 'Зелёный' },
+            { id: 'ball-b', label: '🔵', hint: 'Синий' },
+            { id: 'bow', label: '🎀', hint: 'Бант' },
+          ] as const),
+    [short],
+  )
+  type SlotId = (typeof slots)[number]['id']
   const toys = useMemo(() => {
-    const all = [...slots, extra]
+    const all: Array<SlotId | 'junk'> = [...slots.map((s) => s.id), 'junk']
     return all.sort(() => Math.random() - 0.5)
   }, [slots])
 
-  const [placed, setPlaced] = useState<Partial<Record<(typeof slots)[number], boolean>>>({})
-  const [extraGone, setExtraGone] = useState(false)
-  const [selected, setSelected] = useState<string | null>(null)
-  const [fail, setFail] = useState(false)
+  const [placed, setPlaced] = useState<Partial<Record<SlotId, boolean>>>({})
+  const [junkGone, setJunkGone] = useState(false)
+  const [selected, setSelected] = useState<SlotId | 'junk' | null>(null)
+  const [shake, setShake] = useState(false)
 
   useEffect(() => {
-    if (slots.every((s) => placed[s]) && extraGone) onSuccess()
-  }, [placed, extraGone, slots, onSuccess])
+    if (slots.every((s) => placed[s.id]) && junkGone) win()
+  }, [placed, junkGone, slots, win])
 
-  if (fail) {
-    return (
-      <FailBar
-        onRetry={() => {
-          setPlaced({})
-          setExtraGone(false)
-          setSelected(null)
-          setFail(false)
-        }}
-      />
-    )
+  const wrong = () => {
+    gameAudio.playMiss()
+    setShake(true)
+    setSelected(null)
+    window.setTimeout(() => setShake(false), 400)
   }
 
-  const label: Record<string, string> = {
-    star: '★',
-    'ball-r': '●',
-    'ball-g': '●',
-    'ball-b': '●',
-    bow: '🎀',
-    coal: '✖',
-  }
+  const meta = Object.fromEntries(slots.map((s) => [s.id, s])) as Record<
+    SlotId,
+    (typeof slots)[number]
+  >
 
   return (
-    <div className="mg-tree">
+    <div className={`mg-tree${shake ? ' mg-shake' : ''}`}>
       <div className="mg-tree-silhouette">
         {slots.map((s) => (
           <button
-            key={s}
+            key={s.id}
             type="button"
-            className={`mg-slot mg-slot-${s}${placed[s] ? ' filled' : ''}`}
+            className={`mg-slot mg-slot-${s.id}${placed[s.id] ? ' filled' : ''}`}
+            aria-label={s.hint}
             onClick={() => {
-              if (!selected) return
-              if (selected === s) {
-                gameAudio.playTap()
-                setPlaced((p) => ({ ...p, [s]: true }))
-                setSelected(null)
-              } else if (selected === 'coal') {
-                setFail(true)
-              } else {
-                gameAudio.playMiss()
-                setFail(true)
+              if (!selected || selected === 'junk') {
+                if (selected === 'junk') wrong()
+                return
               }
+              if (selected === s.id) {
+                gameAudio.playTap()
+                setPlaced((p) => ({ ...p, [s.id]: true }))
+                setSelected(null)
+              } else wrong()
             }}
           >
-            {placed[s] ? label[s] : '○'}
+            {placed[s.id] ? meta[s.id].label : '○'}
           </button>
         ))}
       </div>
       <div className="mg-toy-row">
         {toys.map((t) => {
-          const used = t === 'coal' ? extraGone : Boolean(placed[t as (typeof slots)[number]])
+          const used = t === 'junk' ? junkGone : Boolean(placed[t])
           if (used) return null
           return (
             <button
               key={t}
               type="button"
-              className={`mg-toy${selected === t ? ' selected' : ''}${t === 'coal' ? ' junk' : ''}`}
+              className={`mg-toy${selected === t ? ' selected' : ''}${t === 'junk' ? ' junk' : ''}`}
               onClick={() => {
                 gameAudio.playTap()
-                if (t === 'coal' && selected === 'coal') {
-                  setExtraGone(true)
-                  setSelected(null)
-                  return
-                }
                 setSelected(t)
               }}
             >
-              {label[t]}
+              {t === 'junk' ? '🖤' : meta[t].label}
             </button>
           )
         })}
+        <button
+          type="button"
+          className={`mg-trash${selected === 'junk' ? ' armed' : ''}`}
+          onClick={() => {
+            if (selected === 'junk') {
+              gameAudio.playTap()
+              setJunkGone(true)
+              setSelected(null)
+            } else if (selected) wrong()
+          }}
+        >
+          🗑 Убрать лишнее
+        </button>
       </div>
-      <p className="mg-hint muted">
-        Выбери игрушку → слот. Лишнюю ({label.coal}) тапни дважды, чтобы убрать.
-      </p>
+      <p className="mg-hint muted">Выбери игрушку → слот. Чёрную — в корзину.</p>
     </div>
   )
 }
 
-/** 2. Simon garland */
+/** 2. Simon */
 export function SimonGame({ today, onSuccess }: Omit<Props, 'id'>) {
+  const win = useSuccess(onSuccess)
   const short = isFestiveShortDay(today)
-  const len = short ? 3 : today.charCodeAt(8) % 3 === 0 ? 5 : 4
-  const colors = ['#ff5d6c', '#ffc857', '#7dffb3', '#9ec9ff']
+  const len = short ? 3 : Number(today.slice(-1)) % 3 === 0 ? 5 : 4
+  const colors = [
+    { c: '#ff5d6c', name: 'Красный' },
+    { c: '#ffc857', name: 'Жёлтый' },
+    { c: '#7dffb3', name: 'Зелёный' },
+    { c: '#9ec9ff', name: 'Синий' },
+  ]
   const [round, setRound] = useState(0)
   const seq = useMemo(
     () => Array.from({ length: len }, () => Math.floor(Math.random() * 4)),
@@ -133,22 +160,22 @@ export function SimonGame({ today, onSuccess }: Omit<Props, 'id'>) {
   const [phase, setPhase] = useState<'show' | 'input' | 'fail'>('show')
   const [lit, setLit] = useState<number | null>(null)
   const [step, setStep] = useState(0)
-  const speedRef = useRef(380)
 
   useEffect(() => {
     let cancelled = false
-    speedRef.current = 380
+    let delay = 420
     async function play() {
       setPhase('show')
       setStep(0)
+      await new Promise((r) => setTimeout(r, 500))
       for (let i = 0; i < seq.length; i++) {
         if (cancelled) return
-        await new Promise((r) => setTimeout(r, 220))
         setLit(seq[i])
         gameAudio.playTap()
-        await new Promise((r) => setTimeout(r, speedRef.current))
+        await new Promise((r) => setTimeout(r, delay))
         setLit(null)
-        speedRef.current = Math.max(220, speedRef.current * 0.92)
+        await new Promise((r) => setTimeout(r, 140))
+        delay = Math.max(240, delay * 0.9)
       }
       if (!cancelled) setPhase('input')
     }
@@ -164,8 +191,6 @@ export function SimonGame({ today, onSuccess }: Omit<Props, 'id'>) {
         onRetry={() => {
           setRound((r) => r + 1)
           setPhase('show')
-          setStep(0)
-          setLit(null)
         }}
       />
     )
@@ -174,16 +199,19 @@ export function SimonGame({ today, onSuccess }: Omit<Props, 'id'>) {
   return (
     <div className="mg-simon">
       <div className="mg-simon-row">
-        {colors.map((c, i) => (
+        {colors.map((col, i) => (
           <button
-            key={c}
+            key={col.c}
             type="button"
             className={`mg-bulb${lit === i ? ' lit' : ''}`}
-            style={{ background: c, color: c }}
+            style={{ background: col.c, color: col.c }}
+            aria-label={col.name}
             disabled={phase !== 'input'}
             onClick={() => {
               if (phase !== 'input') return
               gameAudio.playTap()
+              setLit(i)
+              window.setTimeout(() => setLit(null), 150)
               if (seq[step] !== i) {
                 gameAudio.playMiss()
                 setPhase('fail')
@@ -191,36 +219,42 @@ export function SimonGame({ today, onSuccess }: Omit<Props, 'id'>) {
               }
               const next = step + 1
               setStep(next)
-              setLit(i)
-              setTimeout(() => setLit(null), 160)
-              if (next >= seq.length) {
-                gameAudio.playHit()
-                onSuccess()
-              }
+              if (next >= seq.length) win()
             }}
           />
         ))}
       </div>
-      <p className="mg-hint muted">{phase === 'show' ? 'Смотри…' : 'Повтори'}</p>
+      <p className="mg-hint muted">
+        {phase === 'show' ? `Запомни цепочку (${len})…` : `Повтори · шаг ${step + 1}/${len}`}
+      </p>
     </div>
   )
 }
 
-/** 3. Shell game */
+/** 3. Shell */
 export function ShellGame({ today, onSuccess }: Omit<Props, 'id'>) {
+  const win = useSuccess(onSuccess)
   const short = isFestiveShortDay(today)
   const n = short ? 3 : 4
   const [round, setRound] = useState(0)
   const prizeAt = useMemo(() => Math.floor(Math.random() * n), [n, round])
   const [order, setOrder] = useState(() => Array.from({ length: n }, (_, i) => i))
-  const [phase, setPhase] = useState<'shuffle' | 'pick' | 'fail'>('shuffle')
+  const [phase, setPhase] = useState<'preview' | 'shuffle' | 'pick' | 'fail'>('preview')
   const [lift, setLift] = useState<number | null>(null)
 
   useEffect(() => {
     let cancelled = false
-    async function shuffle() {
-      setPhase('shuffle')
+    async function run() {
+      setPhase('preview')
       setLift(null)
+      setOrder(Array.from({ length: n }, (_, i) => i))
+      // show prize briefly
+      const startSlot = prizeAt
+      setLift(startSlot)
+      await new Promise((r) => setTimeout(r, 900))
+      if (cancelled) return
+      setLift(null)
+      setPhase('shuffle')
       let cur = Array.from({ length: n }, (_, i) => i)
       const swaps = short ? 4 : 6
       for (let s = 0; s < swaps; s++) {
@@ -231,11 +265,11 @@ export function ShellGame({ today, onSuccess }: Omit<Props, 'id'>) {
         ;[cur[a], cur[b]] = [cur[b], cur[a]]
         setOrder([...cur])
         gameAudio.playTap()
-        await new Promise((r) => setTimeout(r, 420))
+        await new Promise((r) => setTimeout(r, 480))
       }
       if (!cancelled) setPhase('pick')
     }
-    void shuffle()
+    void run()
     return () => {
       cancelled = true
     }
@@ -244,9 +278,10 @@ export function ShellGame({ today, onSuccess }: Omit<Props, 'id'>) {
   if (phase === 'fail') {
     return (
       <FailBar
+        text="Не тот колпак"
         onRetry={() => {
           setRound((r) => r + 1)
-          setPhase('shuffle')
+          setPhase('preview')
         }}
       />
     )
@@ -265,99 +300,102 @@ export function ShellGame({ today, onSuccess }: Omit<Props, 'id'>) {
               if (phase !== 'pick') return
               setLift(slot)
               if (id === prizeAt) {
-                gameAudio.playHit()
-                setTimeout(onSuccess, 400)
+                window.setTimeout(() => win(), 350)
               } else {
                 gameAudio.playMiss()
-                setTimeout(() => setPhase('fail'), 500)
+                window.setTimeout(() => setPhase('fail'), 450)
               }
             }}
           >
-            <span className="mg-cup-cap">🎩</span>
-            {lift === slot && id === prizeAt && <span className="mg-cup-gift">🎁</span>}
+            <span className="mg-cup-cap" />
+            {(lift === slot || phase === 'preview') && id === prizeAt && (
+              <span className="mg-cup-gift">🎁</span>
+            )}
           </button>
         ))}
       </div>
-      <p className="mg-hint muted">{phase === 'shuffle' ? 'Следи…' : 'Где подарок?'}</p>
+      <p className="mg-hint muted">
+        {phase === 'preview'
+          ? 'Запомни, где подарок…'
+          : phase === 'shuffle'
+            ? 'Следи за колпаками…'
+            : 'Где подарок?'}
+      </p>
     </div>
   )
 }
 
-/** 4. Trace snowflake */
+/** 4. Trace */
 export function TraceGame({ onSuccess }: Omit<Props, 'id' | 'today'>) {
+  const win = useSuccess(onSuccess)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [progress, setProgress] = useState(0)
-  const [fail, setFail] = useState(false)
+  const [round, setRound] = useState(0)
   const drawing = useRef(false)
   const covered = useRef(new Set<number>())
+  const checkpoints = 30
 
-  const checkpoints = 24
-
-  useEffect(() => {
+  const drawGuide = useCallback(() => {
     const c = canvasRef.current
     if (!c) return
     const ctx = c.getContext('2d')
     if (!ctx) return
-    const w = (c.width = c.offsetWidth * 2)
-    const h = (c.height = c.offsetHeight * 2)
+    const w = (c.width = Math.floor(c.clientWidth * 2))
+    const h = (c.height = Math.floor(c.clientHeight * 2))
     ctx.clearRect(0, 0, w, h)
-    ctx.strokeStyle = 'rgba(255,246,236,0.35)'
-    ctx.lineWidth = 3
-    ctx.beginPath()
+    ctx.strokeStyle = 'rgba(255,246,236,0.4)'
+    ctx.lineWidth = 4
+    ctx.lineCap = 'round'
     const cx = w / 2
     const cy = h / 2
-    const r = Math.min(w, h) * 0.32
+    const r = Math.min(w, h) * 0.34
+    ctx.beginPath()
     for (let i = 0; i < 6; i++) {
       const a = (Math.PI / 3) * i - Math.PI / 2
       ctx.moveTo(cx, cy)
       ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r)
+      const mx = cx + Math.cos(a) * r * 0.55
+      const my = cy + Math.sin(a) * r * 0.55
+      const perp = a + Math.PI / 2
+      ctx.moveTo(mx - Math.cos(perp) * r * 0.18, my - Math.sin(perp) * r * 0.18)
+      ctx.lineTo(mx + Math.cos(perp) * r * 0.18, my + Math.sin(perp) * r * 0.18)
     }
     ctx.stroke()
-  }, [fail])
+  }, [])
 
-  const hitTest = (x: number, y: number) => {
+  useEffect(() => {
+    covered.current.clear()
+    setProgress(0)
+    drawGuide()
+  }, [round, drawGuide])
+
+  const hitTest = (clientX: number, clientY: number) => {
     const c = canvasRef.current
     if (!c) return
     const rect = c.getBoundingClientRect()
-    const px = ((x - rect.left) / rect.width) * c.width
-    const py = ((y - rect.top) / rect.height) * c.height
+    const px = ((clientX - rect.left) / rect.width) * c.width
+    const py = ((clientY - rect.top) / rect.height) * c.height
     const cx = c.width / 2
     const cy = c.height / 2
-    const r = Math.min(c.width, c.height) * 0.32
+    const r = Math.min(c.width, c.height) * 0.34
     for (let i = 0; i < checkpoints; i++) {
-      const arm = Math.floor(i / 4)
-      const t = (i % 4) / 3
+      const arm = Math.floor(i / 5)
+      const t = (i % 5) / 4
       const a = (Math.PI / 3) * arm - Math.PI / 2
       const tx = cx + Math.cos(a) * r * t
       const ty = cy + Math.sin(a) * r * t
-      const d = Math.hypot(px - tx, py - ty)
-      if (d < 28) covered.current.add(i)
+      if (Math.hypot(px - tx, py - ty) < 32) covered.current.add(i)
     }
     const ctx = c.getContext('2d')
     if (ctx) {
-      ctx.fillStyle = 'rgba(255,200,87,0.85)'
+      ctx.fillStyle = 'rgba(255,200,87,0.9)'
       ctx.beginPath()
-      ctx.arc(px, py, 6, 0, Math.PI * 2)
+      ctx.arc(px, py, 7, 0, Math.PI * 2)
       ctx.fill()
     }
     const p = covered.current.size / checkpoints
     setProgress(p)
-    if (p >= 0.92) {
-      gameAudio.playHit()
-      onSuccess()
-    }
-  }
-
-  if (fail) {
-    return (
-      <FailBar
-        onRetry={() => {
-          covered.current.clear()
-          setProgress(0)
-          setFail(false)
-        }}
-      />
-    )
+    if (p >= 0.92) win()
   }
 
   return (
@@ -376,30 +414,38 @@ export function TraceGame({ onSuccess }: Omit<Props, 'id' | 'today'>) {
         }}
         onPointerUp={() => {
           drawing.current = false
-          if (progress < 0.92 && progress > 0.15) {
-            /* allow continue */
+          if (progress > 0.2 && progress < 0.92) {
+            /* keep drawing */
           }
         }}
       />
       <div className="mg-progress">
         <div style={{ width: `${Math.min(100, progress * 100)}%` }} />
       </div>
-      <p className="mg-hint muted">Обведи снежинку (~92%)</p>
+      <p className="mg-hint muted">Обведи контур снежинки — {Math.round(progress * 100)}% / 92%</p>
+      {progress > 0 && progress < 0.92 && (
+        <button type="button" className="btn btn-ghost" style={{ width: '100%', marginTop: 8 }} onClick={() => setRound((r) => r + 1)}>
+          Сбросить линию
+        </button>
+      )}
     </div>
   )
 }
 
-/** 5. Word assemble */
+/** 5. Word */
 const WORDS = ['ЛЮБЛЮ', 'ЧУДО', 'ЗИМА', 'ТЕПЛО', 'УЮТНО', 'СВЕТ']
 
 export function WordGame({ onSuccess }: Omit<Props, 'id' | 'today'>) {
-  const word = useMemo(() => WORDS[Math.floor(Math.random() * WORDS.length)], [])
+  const win = useSuccess(onSuccess)
+  const [round, setRound] = useState(0)
+  const word = useMemo(() => WORDS[Math.floor(Math.random() * WORDS.length)], [round])
   const letters = useMemo(() => {
-    const extras = 'АБВГДЕЖЗИКЛМНОПРСТУФХЧШЭЮЯ'
-    const junk = [
-      extras[Math.floor(Math.random() * extras.length)],
-      extras[Math.floor(Math.random() * extras.length)],
-    ].filter((ch) => !word.includes(ch))
+    const pool = 'АБВГДЕЖЗИКЛМНОПРСТУФХЧШЭЮЯ'
+    const junk: string[] = []
+    while (junk.length < 2) {
+      const ch = pool[Math.floor(Math.random() * pool.length)]
+      if (!word.includes(ch) && !junk.includes(ch)) junk.push(ch)
+    }
     return [...word.split(''), ...junk].sort(() => Math.random() - 0.5)
   }, [word])
   const [built, setBuilt] = useState('')
@@ -411,6 +457,7 @@ export function WordGame({ onSuccess }: Omit<Props, 'id' | 'today'>) {
     return (
       <FailBar
         onRetry={() => {
+          setRound((r) => r + 1)
           setBuilt('')
           setUsed([])
           setErrors(0)
@@ -423,10 +470,11 @@ export function WordGame({ onSuccess }: Omit<Props, 'id' | 'today'>) {
   return (
     <div className="mg-word">
       <p className="mg-word-out display">{built || '…'}</p>
+      <p className="mg-hint muted">Собери слово · ошибок {errors}/3</p>
       <div className="mg-letter-row">
         {letters.map((ch, i) => (
           <button
-            key={`${ch}-${i}`}
+            key={`${ch}-${i}-${round}`}
             type="button"
             className="mg-letter"
             disabled={used.includes(i)}
@@ -438,10 +486,7 @@ export function WordGame({ onSuccess }: Omit<Props, 'id' | 'today'>) {
                 setBuilt(next)
                 setUsed((u) => [...u, i])
                 setErrors(0)
-                if (next === word) {
-                  gameAudio.playHit()
-                  onSuccess()
-                }
+                if (next === word) win()
               } else {
                 gameAudio.playMiss()
                 const e = errors + 1
@@ -460,50 +505,58 @@ export function WordGame({ onSuccess }: Omit<Props, 'id' | 'today'>) {
 
 /** 6. Snow shoot */
 export function SnowShootGame({ today, onSuccess }: Omit<Props, 'id'>) {
+  const win = useSuccess(onSuccess)
   const short = isFestiveShortDay(today)
   const need = short ? 2 : 3
+  const [round, setRound] = useState(0)
   const [gold, setGold] = useState(0)
   const [fail, setFail] = useState(false)
+  const [left, setLeft] = useState(short ? 10 : 9)
   const [items, setItems] = useState<
-    { id: number; x: number; type: 'gold' | 'coal' | 'normal'; y: number }[]
+    { id: number; x: number; type: 'gold' | 'coal' | 'normal' }[]
   >([])
   const idRef = useRef(0)
+  const goldRef = useRef(0)
 
   useEffect(() => {
+    goldRef.current = 0
+    setGold(0)
+    setFail(false)
+    setItems([])
+    setLeft(short ? 10 : 9)
+    idRef.current = 0
+    const dur = (short ? 10 : 9) * 1000
     const t0 = Date.now()
-    const dur = short ? 10000 : 9000
     const spawn = window.setInterval(() => {
-      if (Date.now() - t0 > dur) {
-        window.clearInterval(spawn)
-        return
-      }
+      const elapsed = Date.now() - t0
+      if (elapsed > dur) return
+      setLeft(Math.max(0, Math.ceil((dur - elapsed) / 1000)))
       const roll = Math.random()
-      const type = roll < 0.28 ? 'gold' : roll < 0.4 ? 'coal' : 'normal'
+      const type = roll < 0.3 ? 'gold' : roll < 0.42 ? 'coal' : 'normal'
       const id = idRef.current++
-      setItems((prev) => [...prev.slice(-10), { id, x: 8 + Math.random() * 84, type, y: -10 }])
-    }, 480)
+      setItems((prev) => [...prev.filter((p) => p.id > id - 12), { id, x: 10 + Math.random() * 80, type }])
+    }, 520)
     const end = window.setTimeout(() => {
+      window.clearInterval(spawn)
       setItems([])
-      setFail(true)
-    }, dur + 400)
+      if (goldRef.current < need) setFail(true)
+    }, dur + 200)
     return () => {
       window.clearInterval(spawn)
       window.clearTimeout(end)
     }
-  }, [short, fail])
+  }, [round, short, need])
 
   useEffect(() => {
-    if (gold >= need) onSuccess()
-  }, [gold, need, onSuccess])
+    goldRef.current = gold
+    if (gold >= need) win()
+  }, [gold, need, win])
 
-  if (fail && gold < need) {
+  if (fail) {
     return (
       <FailBar
-        onRetry={() => {
-          setGold(0)
-          setItems([])
-          setFail(false)
-        }}
+        text={`Нужно ${need} золотых`}
+        onRetry={() => setRound((r) => r + 1)}
       />
     )
   }
@@ -511,7 +564,7 @@ export function SnowShootGame({ today, onSuccess }: Omit<Props, 'id'>) {
   return (
     <div className="mg-shoot">
       <p className="mg-hint">
-        Золотых: {gold}/{need}
+        ✦ {gold}/{need} · ⏱ {left}с
       </p>
       <div className="mg-shoot-field">
         {items.map((it) => (
@@ -520,9 +573,10 @@ export function SnowShootGame({ today, onSuccess }: Omit<Props, 'id'>) {
             type="button"
             className={`mg-flake-btn ${it.type}`}
             style={{ left: `${it.x}%` }}
-            initial={{ top: '-10%', opacity: 1 }}
-            animate={{ top: '110%', opacity: 0.9 }}
-            transition={{ duration: 2.4, ease: 'linear' }}
+            initial={{ top: '-12%', opacity: 1 }}
+            animate={{ top: '112%' }}
+            transition={{ duration: 2.5, ease: 'linear' }}
+            onAnimationComplete={() => setItems((p) => p.filter((x) => x.id !== it.id))}
             onClick={() => {
               setItems((p) => p.filter((x) => x.id !== it.id))
               if (it.type === 'gold') {
@@ -538,19 +592,19 @@ export function SnowShootGame({ today, onSuccess }: Omit<Props, 'id'>) {
           </motion.button>
         ))}
       </div>
+      <p className="mg-hint muted">Лови золотые ✦ · уголь ● не трогай</p>
     </div>
   )
 }
 
 /** 7. Rhythm */
 export function RhythmGame({ today, onSuccess }: Omit<Props, 'id'>) {
+  const win = useSuccess(onSuccess)
   const short = isFestiveShortDay(today)
-  const pattern = useMemo(
-    () => (short ? [0, 320, 640] : [0, 280, 700, 980]),
-    [short],
-  )
+  const pattern = useMemo(() => (short ? [0, 340, 680] : [0, 300, 720, 1020]), [short])
   const [round, setRound] = useState(0)
   const [phase, setPhase] = useState<'show' | 'input' | 'fail'>('show')
+  const [flash, setFlash] = useState(false)
   const taps = useRef<number[]>([])
   const start = useRef(0)
 
@@ -558,15 +612,18 @@ export function RhythmGame({ today, onSuccess }: Omit<Props, 'id'>) {
     let cancelled = false
     async function demo() {
       setPhase('show')
+      taps.current = []
       const t0 = performance.now()
       for (const at of pattern) {
         if (cancelled) return
         const wait = at - (performance.now() - t0)
         if (wait > 0) await new Promise((r) => setTimeout(r, wait))
+        setFlash(true)
         gameAudio.playTap()
+        await new Promise((r) => setTimeout(r, 120))
+        setFlash(false)
       }
       if (!cancelled) {
-        taps.current = []
         start.current = 0
         setPhase('input')
       }
@@ -592,55 +649,79 @@ export function RhythmGame({ today, onSuccess }: Omit<Props, 'id'>) {
     <div className="mg-rhythm">
       <button
         type="button"
-        className="mg-rhythm-pad btn btn-primary"
+        className={`mg-rhythm-pad btn btn-primary${flash ? ' flash' : ''}`}
         disabled={phase !== 'input'}
         onClick={() => {
           if (phase !== 'input') return
           const now = performance.now()
           if (taps.current.length === 0) start.current = now
-          const rel = now - start.current
-          taps.current.push(rel)
+          taps.current.push(now - start.current)
           gameAudio.playTap()
+          setFlash(true)
+          window.setTimeout(() => setFlash(false), 100)
           if (taps.current.length >= pattern.length) {
-            const tol = 120
+            const tol = 140
             const ok = pattern.every((p, i) => Math.abs((taps.current[i] ?? 0) - p) <= tol)
-            if (ok) {
-              gameAudio.playHit()
-              onSuccess()
-            } else {
+            if (ok) win()
+            else {
               gameAudio.playMiss()
               setPhase('fail')
             }
           }
         }}
       >
-        {phase === 'show' ? 'Слушай…' : 'Тап'}
+        {phase === 'show' ? 'Слушай ритм…' : `Тап · ${taps.current.length}/${pattern.length}`}
       </button>
-      <p className="mg-hint muted">Повтори ритм</p>
+      <div className="mg-beat-row">
+        {pattern.map((_, i) => (
+          <span key={i} className={`mg-beat${phase === 'input' && i < taps.current.length ? ' on' : ''}`} />
+        ))}
+      </div>
     </div>
   )
 }
 
 /** 8. Ice path */
 export function IcePathGame({ onSuccess }: Omit<Props, 'id' | 'today'>) {
+  const win = useSuccess(onSuccess)
   const cols = 4
   const rows = 3
   const start = 0
   const goal = cols * rows - 1
+  const [round, setRound] = useState(0)
   const [pos, setPos] = useState(start)
   const [cracks, setCracks] = useState<number[]>([])
   const [fail, setFail] = useState(false)
 
   useEffect(() => {
+    setPos(start)
+    setFail(false)
     const tick = window.setInterval(() => {
-      const pool = Array.from({ length: cols * rows }, (_, i) => i).filter(
-        (i) => i !== start && i !== goal && i !== pos,
-      )
-      const pick = () => pool[Math.floor(Math.random() * pool.length)]
-      setCracks([pick(), pick()].filter(Boolean) as number[])
-    }, 1200)
+      setPos((cur) => {
+        const pool = Array.from({ length: cols * rows }, (_, i) => i).filter(
+          (i) => i !== start && i !== goal && i !== cur,
+        )
+        const a = pool[Math.floor(Math.random() * pool.length)]
+        let b = pool[Math.floor(Math.random() * pool.length)]
+        while (b === a && pool.length > 1) b = pool[Math.floor(Math.random() * pool.length)]
+        setCracks([a, b])
+        return cur
+      })
+    }, 1100)
     return () => window.clearInterval(tick)
-  }, [pos])
+  }, [round])
+
+  if (fail) {
+    return (
+      <FailBar
+        text="Трещина!"
+        onRetry={() => {
+          setRound((r) => r + 1)
+          setFail(false)
+        }}
+      />
+    )
+  }
 
   const tryMove = (to: number) => {
     const pr = Math.floor(pos / cols)
@@ -655,21 +736,7 @@ export function IcePathGame({ onSuccess }: Omit<Props, 'id' | 'today'>) {
     }
     gameAudio.playTap()
     setPos(to)
-    if (to === goal) {
-      gameAudio.playHit()
-      onSuccess()
-    }
-  }
-
-  if (fail) {
-    return (
-      <FailBar
-        onRetry={() => {
-          setPos(start)
-          setFail(false)
-        }}
-      />
-    )
+    if (to === goal) win()
   }
 
   return (
@@ -688,7 +755,7 @@ export function IcePathGame({ onSuccess }: Omit<Props, 'id' | 'today'>) {
           </button>
         ))}
       </div>
-      <p className="mg-hint muted">Ходи на соседнюю клетку. Трещины мигают — не наступай.</p>
+      <p className="mg-hint muted">Ходи на соседнюю. Не наступай на ✕.</p>
     </div>
   )
 }
