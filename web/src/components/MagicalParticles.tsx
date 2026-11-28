@@ -12,22 +12,27 @@ export function MagicalParticles() {
     () => ({
       fullScreen: { enable: false },
       background: { color: { value: 'transparent' } },
-      fpsLimit: 48,
+      fpsLimit: 55,
       detectRetina: true,
       particles: {
-        number: { value: 70, density: { enable: true } },
-        color: { value: ['#ffc857', '#ff3b4a', '#ffb4a2', '#7dffb3', '#b7a7ff', '#fff6ec'] },
+        number: { value: 58, density: { enable: true, width: 900, height: 900 } },
+        color: { value: ['#ffc857', '#ff5d6c', '#ffb4a2', '#fff6ec', '#c9b8ff'] },
         shape: { type: 'circle' },
         opacity: {
-          value: { min: 0.25, max: 0.9 },
-          animation: { enable: true, speed: 0.8, sync: false },
+          value: { min: 0.18, max: 0.85 },
+          animation: { enable: true, speed: 0.5, sync: false },
         },
-        size: { value: { min: 1.2, max: 3.6 } },
+        size: { value: { min: 1, max: 3.4 } },
         move: {
           enable: true,
-          speed: { min: 0.25, max: 0.85 },
-          direction: 'top',
+          speed: { min: 0.18, max: 0.65 },
+          direction: 'bottom',
+          random: true,
+          straight: false,
           outModes: { default: 'out' },
+        },
+        twinkle: {
+          particles: { enable: true, frequency: 0.07, opacity: 1 },
         },
       },
       interactivity: {

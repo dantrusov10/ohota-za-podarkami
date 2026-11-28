@@ -55,12 +55,13 @@ export function ConfirmModal() {
         >
           <motion.div
             className="modal-sheet confirm-sheet"
-            initial={{ y: 56, opacity: 0, scale: 0.94 }}
-            animate={{ y: 0, opacity: 1, scale: 1 }}
-            exit={{ y: 40, opacity: 0 }}
-            transition={{ type: 'spring', stiffness: 280, damping: 24 }}
+            initial={{ y: 64, opacity: 0, scale: 0.9, rotateX: 12 }}
+            animate={{ y: 0, opacity: 1, scale: 1, rotateX: 0 }}
+            exit={{ y: 36, opacity: 0, scale: 0.96 }}
+            transition={{ type: 'spring', stiffness: 300, damping: 22 }}
             onClick={(e) => e.stopPropagation()}
           >
+            <div className="confirm-glow" aria-hidden />
             <p className="status-chip ready">Новогодний выстрел</p>
             <h2 className="display" style={{ margin: '14px 0 8px', fontSize: 34 }}>
               Поле {selected}?
@@ -70,17 +71,21 @@ export function ConfirmModal() {
               <button type="button" className="btn btn-ghost" onClick={clearSelected}>
                 Отмена
               </button>
-              <button
+              <motion.button
                 type="button"
                 className="btn btn-primary"
                 style={{ flex: 1 }}
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.97 }}
+                animate={{ boxShadow: ['0 0 0 0 rgba(255,180,100,0.0)', '0 0 28px 2px rgba(255,160,90,0.45)', '0 0 0 0 rgba(255,180,100,0.0)'] }}
+                transition={{ duration: 2.2, repeat: Infinity }}
                 onClick={() => {
                   const cell = confirmShot()
                   if (cell?.outcome === 'hit') fireHitConfetti()
                 }}
               >
                 Открыть подарок
-              </button>
+              </motion.button>
             </div>
           </motion.div>
         </motion.div>

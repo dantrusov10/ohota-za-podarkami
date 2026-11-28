@@ -5,12 +5,12 @@ import { MagicalParticles } from './MagicalParticles'
 export function Atmosphere() {
   const sparks = useMemo(
     () =>
-      Array.from({ length: 12 }, (_, i) => ({
+      Array.from({ length: 18 }, (_, i) => ({
         id: i,
         left: `${(i * 17 + 5) % 100}%`,
         top: `${(i * 23 + 3) % 100}%`,
         delay: `${(i % 9) * 0.35}s`,
-        size: i % 4 === 0 ? 3 : 2,
+        size: i % 4 === 0 ? 3.5 : 2.2,
       })),
     [],
   )
@@ -18,6 +18,8 @@ export function Atmosphere() {
   return (
     <div className="stage" aria-hidden>
       <div className="stage-photo" style={{ backgroundImage: `url(${stageBg})` }} />
+      <div className="stage-rays" />
+      <div className="stage-vignette" />
       <div className="orb orb-a" />
       <div className="orb orb-b" />
       <div className="orb orb-c" />
@@ -35,6 +37,7 @@ export function Atmosphere() {
         />
       ))}
       <MagicalParticles />
+      <div className="stage-frame" />
     </div>
   )
 }

@@ -69,16 +69,20 @@ export function Board() {
                   key={coordinate}
                   type="button"
                   className={cls}
-                  style={{ touchAction: 'manipulation', zIndex: 2 }}
-                  initial={{ opacity: 0, scale: 0.82, y: 10 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  style={{ touchAction: 'manipulation', zIndex: 2, transformStyle: 'preserve-3d' }}
+                  initial={{ opacity: 0, scale: 0.78, y: 14 }}
+                  animate={{
+                    opacity: 1,
+                    scale: selected === coordinate ? 1.07 : 1,
+                    y: 0,
+                  }}
                   transition={{
-                    delay: 0.03 * ((r - 1) * 7 + colIdx),
+                    delay: 0.025 * ((r - 1) * 7 + colIdx),
                     type: 'spring',
-                    stiffness: 280,
+                    stiffness: 260,
                     damping: 18,
                   }}
-                  whileHover={revealed || locked ? undefined : { y: -4, scale: 1.04 }}
+                  whileHover={revealed || locked ? undefined : { y: -5, scale: 1.05 }}
                   whileTap={revealed ? undefined : { scale: 0.94 }}
                   onClick={() => onCellClick(coordinate, revealed)}
                   aria-label={`Поле ${coordinate}${revealed ? `, ${cell.outcome}` : ''}`}
@@ -90,7 +94,13 @@ export function Board() {
                       <span className="cell-twinkle" />
                     </>
                   )}
-                  <span className="cell-face">
+                  <motion.span
+                    className="cell-face"
+                    key={revealed ? `open-${coordinate}` : `closed-${coordinate}`}
+                    initial={revealed ? { scale: 0.6, opacity: 0, rotate: -12 } : false}
+                    animate={{ scale: 1, opacity: 1, rotate: 0 }}
+                    transition={{ type: 'spring', stiffness: 280, damping: 14 }}
+                  >
                     {revealed ? (
                       cell.outcome === 'hit' ? (
                         <MarkGift />
@@ -100,7 +110,7 @@ export function Board() {
                     ) : (
                       <span className="cell-coord">{coordinate}</span>
                     )}
-                  </span>
+                  </motion.span>
                 </motion.button>
               )
             })}

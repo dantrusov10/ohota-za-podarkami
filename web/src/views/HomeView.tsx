@@ -66,7 +66,14 @@ export function HomeView() {
         >
           Для {state.config.playerName} · Новый год
         </motion.p>
-        <h1 className="display hero-title">{state.config.title}</h1>
+        <motion.h1
+          className="display hero-title"
+          initial={{ opacity: 0, letterSpacing: '0.04em' }}
+          animate={{ opacity: 1, letterSpacing: '0.01em' }}
+          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+        >
+          {state.config.title}
+        </motion.h1>
         <p className="hero-sub muted">
           {formatRuDateFull(today)}
           {!before && !after ? ` · День ${Math.max(day, 1)} из ${total}` : ''}

@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { gameAudio } from '../lib/audio'
 import { isValidISODate, moscowDate } from '../lib/dates'
 import { hashPin, verifyPin } from '../lib/hash'
 import { exportState, importState, loadState, saveState } from '../lib/storage'
@@ -61,6 +62,7 @@ interface GameContextValue {
   uploadBackup: (json: string) => void
   updateConfig: (patch: Partial<GameState['config']>) => void
   updatePrizeStatus: (id: string, status: GameState['prizes'][0]['status']) => void
+  toggleSound: () => void
 }
 
 const GameContext = createContext<GameContextValue | null>(null)
@@ -115,6 +117,19 @@ export function GameProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  useEffect(() => {
+    gameAudio.setEnabled(state.config.soundEnabled)
+  }, [state.config.soundEnabled])
+
+  useEffect(() => {
+    const unlock = () => {
+      void gameAudio.unlock()
+      window.removeEventListener('pointerdown', unlock)
+    }
+    window.addEventListener('pointerdown', unlock)
+    return () => window.removeEventListener('pointerdown', unlock)
+  }, [])
+
   const canShoot = canShootToday(state, today)
   const used = shotsUsedOnDate(state, today)
   const allowed = shotsAllowedOnDate(state, today)
@@ -153,6 +168,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       if (!canShoot) return
       const cell = state.cells.find((c) => c.coordinate === coordinate)
       if (!cell || cell.isRevealed) return
+      gameAudio.playSelect()
       setSelected(coordinate)
     },
     selected,
@@ -165,6 +181,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
         persist(next)
         setLastResult(cell)
         setSelected(null)
+        gameAudio.playOpen()
+        window.setTimeout(() => {
+          if (cell.outcome === 'hit') gameAudio.playHit()
+          else gameAudio.playMiss()
+        }, 180)
         return cell
       } catch {
         return null
@@ -176,6 +197,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
       if (!guaranteePending) return
       setLastClaimedGuarantee(guaranteePending)
       persist(claimGuarantee(state, guaranteePending.id, today))
+      gameAudio.playGuarantee()
+    },
+    toggleSound: () => {
+      const on = !state.config.soundEnabled
+      gameAudio.setEnabled(on)
+      persist({ ...state, config: { ...state.config, soundEnabled: on } })
     },
     lastClaimedGuarantee,
     clearGuaranteeClaimed: () => setLastClaimedGuarantee(null),

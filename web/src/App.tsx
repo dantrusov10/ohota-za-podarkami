@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Atmosphere } from './components/Atmosphere'
 import { ConfirmModal, GuaranteeModal, ResultModal } from './components/Modals'
+import { SoundToggle } from './components/SoundToggle'
 import { GameProvider, useGame } from './game/GameContext'
 import { AdminView } from './views/AdminView'
 import { FinaleView } from './views/FinaleView'
@@ -55,6 +56,8 @@ function Shell() {
         {view === 'admin' && <AdminView />}
         {view === 'finale' && <FinaleView />}
       </div>
+
+      {view !== 'admin' && <SoundToggle />}
 
       <ConfirmModal />
       <ResultModal />
