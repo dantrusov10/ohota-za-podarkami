@@ -1,123 +1,319 @@
+/**
+ * Shell / cup shuffle — motion model adapted from VET-Bench cup.html
+ * (liutiedong/shellgame, MIT): identical cups, arc path swaps, track by eye.
+ */
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
-import { ContactShadows, useGLTF } from '@react-three/drei'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { ContactShadows } from '@react-three/drei'
+import gsap from 'gsap'
 import * as THREE from 'three'
 import { gameAudio } from '../../lib/audio'
 
-const base = `${import.meta.env.BASE_URL}models/`
-
 type Phase = 'preview' | 'shuffle' | 'pick' | 'reveal'
 
-function CupMesh({
-  slotX,
-  lift,
-  showGift,
-  dim,
+type CupHandle = {
+  id: number
+  group: THREE.Group
+  slot: number
+}
+
+function RealCup({
+  id,
+  register,
+  onPick,
+  pickable,
 }: {
-  slotX: number
-  lift: number
-  showGift: boolean
-  dim?: boolean
+  id: number
+  register: (h: CupHandle) => void
+  onPick: (id: number) => void
+  pickable: boolean
 }) {
-  const { scene } = useGLTF(base + 'present-a-cube.glb')
-  const cup = useMemo(() => {
-    const c = scene.clone(true)
-    c.traverse((obj) => {
-      const mesh = obj as THREE.Mesh
-      if (mesh.isMesh && mesh.material) {
-        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
-        mats.forEach((m) => {
-          const mat = (m as THREE.MeshStandardMaterial).clone()
-          // Identical cups — same warm wrap, no color coding
-          mat.color = new THREE.Color('#c4a574')
-          mat.roughness = 0.55
-          mat.metalness = 0.15
-          if (mat.map) mat.map = null
-          mesh.material = mat
-        })
-      }
-    })
-    return c
-  }, [scene])
+  const ref = useRef<THREE.Group>(null)
 
-  const gref = useRef<THREE.Group>(null)
-  const target = useRef({ x: slotX, y: 0 })
-  target.current = { x: slotX, y: lift }
-
-  useFrame((_, dt) => {
-    if (!gref.current) return
-    gref.current.position.x = THREE.MathUtils.damp(gref.current.position.x, target.current.x, 8, dt)
-    gref.current.position.y = THREE.MathUtils.damp(gref.current.position.y, target.current.y, 10, dt)
-  })
+  useEffect(() => {
+    if (!ref.current) return
+    register({ id, group: ref.current, slot: id })
+  }, [id, register])
 
   return (
-    <group ref={gref} position={[slotX, 0, 0]}>
-      {showGift && (
-        <mesh position={[0, 0.12, 0]}>
-          <sphereGeometry args={[0.11, 16, 16]} />
-          <meshStandardMaterial color="#ffc857" emissive="#ff8a3d" emissiveIntensity={0.55} metalness={0.4} />
-        </mesh>
-      )}
-      <primitive object={cup} scale={0.55} position={[0, lift > 0.2 ? 0.35 : 0.02, 0]} />
-      {dim && (
-        <mesh position={[0, 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[0.28, 24]} />
-          <meshBasicMaterial color="#1a1024" transparent opacity={0.25} />
-        </mesh>
-      )}
+    <group
+      ref={ref}
+      position={[0, 0, 0]}
+      onClick={(e) => {
+        e.stopPropagation()
+        if (pickable) onPick(id)
+      }}
+    >
+      {/* Identical matte cups — no color coding */}
+      <mesh castShadow position={[0, 0.28, 0]}>
+        <cylinderGeometry args={[0.28, 0.34, 0.52, 24, 1, true]} />
+        <meshStandardMaterial color="#8b7355" roughness={0.72} metalness={0.08} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh castShadow position={[0, 0.54, 0]} rotation={[Math.PI, 0, 0]}>
+        <coneGeometry args={[0.28, 0.12, 24]} />
+        <meshStandardMaterial color="#7a6548" roughness={0.7} metalness={0.1} />
+      </mesh>
+      <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.22, 0.34, 24]} />
+        <meshStandardMaterial color="#6a5640" roughness={0.85} />
+      </mesh>
     </group>
   )
 }
 
-useGLTF.preload(base + 'present-a-cube.glb')
+function Ball({ visible, follow }: { visible: boolean; follow: THREE.Group | null }) {
+  const ref = useRef<THREE.Mesh>(null)
+  useFrame(() => {
+    if (!ref.current || !follow) return
+    ref.current.position.set(follow.position.x, 0.1, follow.position.z)
+  })
+  if (!visible) return null
+  return (
+    <mesh ref={ref} castShadow>
+      <sphereGeometry args={[0.1, 20, 20]} />
+      <meshStandardMaterial color="#ffc857" emissive="#ff8a3d" emissiveIntensity={0.65} metalness={0.35} />
+    </mesh>
+  )
+}
 
-function ShellScene({
+function ShellBoard({
   n,
-  order,
-  prizeId,
-  phase,
-  liftId,
-  pickId,
+  short,
+  round,
+  onWin,
+  onFail,
 }: {
   n: number
-  order: number[]
-  prizeId: number
-  phase: Phase
-  liftId: number | null
-  pickId: number | null
+  short: boolean
+  round: number
+  onWin: () => void
+  onFail: () => void
 }) {
-  const spacing = n <= 3 ? 0.85 : 0.72
+  const spacing = n <= 3 ? 0.95 : 0.78
   const xs = useMemo(
     () => Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * spacing),
     [n, spacing],
   )
+  const cups = useRef<Map<number, CupHandle>>(new Map())
+  const slotOf = useRef<number[]>([])
+  const prizeId = useRef(0)
+  const [phase, setPhase] = useState<Phase>('preview')
+  const [showBall, setShowBall] = useState(false)
+  const [ballFollow, setBallFollow] = useState<THREE.Group | null>(null)
+  const [liftY, setLiftY] = useState<Record<number, number>>({})
+  const running = useRef(false)
+  const { gl } = useThree()
+
+  const register = (h: CupHandle) => {
+    cups.current.set(h.id, h)
+  }
+
+  // Keep lift applied every frame
+  useFrame(() => {
+    cups.current.forEach((h) => {
+      const baseY = liftY[h.id] ?? 0
+      // don't fight GSAP x/z — only nudge y relative to tween base
+      if (h.group.userData.baseY == null) h.group.userData.baseY = 0
+      if (!h.group.userData.tweening) {
+        h.group.position.y = baseY
+      }
+    })
+  })
+
+  useEffect(() => {
+    let cancelled = false
+    running.current = true
+
+    async function wait(ms: number) {
+      await new Promise((r) => setTimeout(r, ms))
+    }
+
+    function placeCups() {
+      slotOf.current = Array.from({ length: n }, (_, i) => i)
+      prizeId.current = Math.floor(Math.random() * n)
+      cups.current.forEach((h) => {
+        const slot = slotOf.current.indexOf(h.id)
+        gsap.killTweensOf(h.group.position)
+        h.group.userData.tweening = false
+        h.group.position.set(xs[slot] ?? 0, 0, 0)
+      })
+      setLiftY({})
+      setShowBall(false)
+      setBallFollow(null)
+      setPhase('preview')
+    }
+
+    function liftCup(id: number, y: number, dur = 0.35) {
+      const h = cups.current.get(id)
+      if (!h) return Promise.resolve()
+      return new Promise<void>((resolve) => {
+        h.group.userData.tweening = true
+        gsap.to(h.group.position, {
+          y,
+          duration: dur,
+          ease: 'power2.out',
+          onComplete: () => {
+            h.group.userData.tweening = false
+            setLiftY((L) => ({ ...L, [id]: y }))
+            resolve()
+          },
+        })
+      })
+    }
+
+    /** VET-Bench-style arc swap: one cup goes back, one forward */
+    function swapSlots(slotA: number, slotB: number) {
+      const idA = slotOf.current[slotA]
+      const idB = slotOf.current[slotB]
+      const cupA = cups.current.get(idA)
+      const cupB = cups.current.get(idB)
+      if (!cupA || !cupB) return Promise.resolve()
+
+      const xA = xs[slotA] ?? 0
+      const xB = xs[slotB] ?? 0
+      const adjacent = Math.abs(slotA - slotB) === 1
+      const arc = adjacent ? 0.55 : 0.85
+      const dur = short ? 0.48 : 0.42
+
+      slotOf.current[slotA] = idB
+      slotOf.current[slotB] = idA
+
+      return new Promise<void>((resolve) => {
+        cupA.group.userData.tweening = true
+        cupB.group.userData.tweening = true
+        const proxy = { t: 0 }
+        gsap.to(proxy, {
+          t: 1,
+          duration: dur,
+          ease: 'power1.inOut',
+          onUpdate: () => {
+            const t = proxy.t
+            // A: left→right via back arc (−z)
+            cupA.group.position.x = xA + (xB - xA) * t
+            cupA.group.position.z = -arc * Math.sin(t * Math.PI)
+            cupA.group.position.y = 0.05 * Math.sin(t * Math.PI)
+            // B: right→left via front arc (+z)
+            cupB.group.position.x = xB + (xA - xB) * t
+            cupB.group.position.z = arc * Math.sin(t * Math.PI)
+            cupB.group.position.y = 0.05 * Math.sin(t * Math.PI)
+          },
+          onComplete: () => {
+            cupA.group.position.set(xB, 0, 0)
+            cupB.group.position.set(xA, 0, 0)
+            cupA.group.userData.tweening = false
+            cupB.group.userData.tweening = false
+            resolve()
+          },
+        })
+      })
+    }
+
+    async function run() {
+      // Wait until all cups mounted
+      for (let i = 0; i < 40; i++) {
+        if (cups.current.size >= n) break
+        await wait(50)
+      }
+      if (cancelled || cups.current.size < n) return
+      placeCups()
+      await wait(200)
+      if (cancelled) return
+
+      // Reveal ball under prize cup
+      const prize = prizeId.current
+      const prizeCup = cups.current.get(prize)?.group ?? null
+      setBallFollow(prizeCup)
+      setShowBall(true)
+      gameAudio.playOpen()
+      await liftCup(prize, 0.48, 0.4)
+      if (cancelled) return
+      await wait(900)
+      if (cancelled) return
+      await liftCup(prize, 0, 0.35)
+      setShowBall(false)
+      if (cancelled) return
+      await wait(250)
+      if (cancelled) return
+
+      setPhase('shuffle')
+      const swaps = short ? 5 : 8
+      for (let s = 0; s < swaps; s++) {
+        if (cancelled) return
+        let a = Math.floor(Math.random() * n)
+        let b = Math.floor(Math.random() * n)
+        while (b === a) b = Math.floor(Math.random() * n)
+        gameAudio.playTap()
+        await swapSlots(a, b)
+        await wait(short ? 80 : 40)
+      }
+      if (cancelled) return
+      setPhase('pick')
+      running.current = false
+    }
+
+    void run()
+    return () => {
+      cancelled = true
+      running.current = false
+      cups.current.forEach((h) => gsap.killTweensOf(h.group.position))
+    }
+  }, [n, short, round, xs])
+
+  const pick = (id: number) => {
+    if (phase !== 'pick' || running.current) return
+    running.current = true
+    setPhase('reveal')
+    const prize = prizeId.current
+    const cup = cups.current.get(id)
+    if (cup) {
+      setBallFollow(cups.current.get(prize)?.group ?? null)
+      setShowBall(true)
+      gsap.to(cup.group.position, { y: 0.48, duration: 0.35, ease: 'power2.out' })
+      if (id !== prize) {
+        const p = cups.current.get(prize)
+        if (p) gsap.to(p.group.position, { y: 0.48, duration: 0.35, delay: 0.15, ease: 'power2.out' })
+      }
+    }
+    if (id === prize) {
+      gameAudio.playHit()
+      window.setTimeout(onWin, 650)
+    } else {
+      gameAudio.playMiss()
+      window.setTimeout(onFail, 900)
+    }
+  }
+
+  // Expose phase to parent via DOM dataset on canvas parent — also local hint below
+  useEffect(() => {
+    gl.domElement.dataset.shellPhase = phase
+  }, [gl, phase])
 
   return (
     <>
-      <ambientLight intensity={0.55} color="#c8d4ff" />
-      <directionalLight position={[2, 4, 3]} intensity={1.1} color="#ffe6c8" />
-      <pointLight position={[0, 2, 2]} intensity={0.7} color="#ff9a7a" />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}>
-        <circleGeometry args={[2.2, 40]} />
-        <meshStandardMaterial color="#dfe6f4" roughness={0.95} />
+      <ambientLight intensity={0.55} color="#d8e0ff" />
+      <directionalLight position={[2.2, 4.5, 3]} intensity={1.15} color="#ffe8c8" castShadow />
+      <pointLight position={[-1.5, 2, 1.5]} intensity={0.55} color="#ff9a7a" />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.001, 0]} receiveShadow>
+        <circleGeometry args={[2.4, 48]} />
+        <meshStandardMaterial color="#e7edf6" roughness={0.92} />
       </mesh>
-      {order.map((id, slot) => {
-        const lifted =
-          (phase === 'preview' && id === prizeId) ||
-          liftId === id ||
-          (phase === 'reveal' && (id === prizeId || id === pickId))
-        return (
-          <CupMesh
-            key={id}
-            slotX={xs[slot] ?? 0}
-            lift={lifted ? 0.42 : 0}
-            showGift={lifted && id === prizeId}
-          />
-        )
-      })}
-      <ContactShadows position={[0, -0.01, 0]} opacity={0.4} scale={5} blur={2} far={2} color="#1a1024" />
+      {Array.from({ length: n }, (_, id) => (
+        <RealCup key={id} id={id} register={register} onPick={pick} pickable={phase === 'pick'} />
+      ))}
+      <Ball visible={showBall} follow={ballFollow} />
+      <ContactShadows position={[0, 0, 0]} opacity={0.45} scale={5} blur={2.2} far={2.5} color="#1a1024" />
+      {/* phase mirror for React hint */}
+      <PhaseMirror phase={phase} />
     </>
   )
+}
+
+function PhaseMirror({ phase }: { phase: Phase }) {
+  // write to a module-level / window so outer React can read — simpler: custom event
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('shell-phase', { detail: phase }))
+  }, [phase])
+  return null
 }
 
 export function Shell3DGame({
@@ -130,85 +326,26 @@ export function Shell3DGame({
 }) {
   const n = short ? 3 : 4
   const [round, setRound] = useState(0)
-  const prizeId = useMemo(() => Math.floor(Math.random() * n), [n, round])
-  const [order, setOrder] = useState(() => Array.from({ length: n }, (_, i) => i))
-  const [phase, setPhase] = useState<Phase>('preview')
-  const [liftId, setLiftId] = useState<number | null>(null)
-  const [pickId, setPickId] = useState<number | null>(null)
   const [fail, setFail] = useState(false)
-  const busy = useRef(false)
+  const [phase, setPhase] = useState<Phase>('preview')
 
   useEffect(() => {
-    let cancelled = false
-    busy.current = true
-    setFail(false)
-    setPickId(null)
-    setLiftId(null)
-    setOrder(Array.from({ length: n }, (_, i) => i))
-    setPhase('preview')
-
-    async function run() {
-      await new Promise((r) => setTimeout(r, 200))
-      if (cancelled) return
-      // Preview: lift the prize cup
-      setLiftId(prizeId)
-      gameAudio.playOpen()
-      await new Promise((r) => setTimeout(r, 1100))
-      if (cancelled) return
-      setLiftId(null)
-      await new Promise((r) => setTimeout(r, 280))
-      if (cancelled) return
-      setPhase('shuffle')
-
-      let cur = Array.from({ length: n }, (_, i) => i)
-      const swaps = short ? 5 : 7
-      for (let s = 0; s < swaps; s++) {
-        if (cancelled) return
-        const a = Math.floor(Math.random() * n)
-        let b = Math.floor(Math.random() * n)
-        while (b === a) b = Math.floor(Math.random() * n)
-        ;[cur[a], cur[b]] = [cur[b], cur[a]]
-        setOrder([...cur])
-        gameAudio.playTap()
-        await new Promise((r) => setTimeout(r, 520))
-      }
-      if (cancelled) return
-      setPhase('pick')
-      busy.current = false
-    }
-
-    void run()
-    return () => {
-      cancelled = true
-    }
-  }, [n, short, round, prizeId])
-
-  const pick = (slot: number) => {
-    if (phase !== 'pick' || busy.current) return
-    busy.current = true
-    const id = order[slot]
-    setPickId(id)
-    setLiftId(id)
-    setPhase('reveal')
-    if (id === prizeId) {
-      gameAudio.playHit()
-      window.setTimeout(() => onSuccess(), 700)
-    } else {
-      gameAudio.playMiss()
-      window.setTimeout(() => setFail(true), 900)
-    }
-  }
+    const onPhase = (e: Event) => setPhase((e as CustomEvent).detail as Phase)
+    window.addEventListener('shell-phase', onPhase)
+    return () => window.removeEventListener('shell-phase', onPhase)
+  }, [])
 
   if (fail) {
     return (
       <div className="mg-fail">
-        <p>Не тот колпак — следи за движением</p>
+        <p>Не тот колпак — следи за дугами</p>
         <button
           type="button"
           className="btn btn-primary"
           onClick={() => {
             setRound((r) => r + 1)
             setFail(false)
+            setPhase('preview')
           }}
         >
           Снова
@@ -219,49 +356,34 @@ export function Shell3DGame({
 
   return (
     <div className="mg-shell3d">
-      <div className="mg-shell3d-stage">
+      <div className="mg-shell3d-stage mg-shell3d-stage-tall">
         <Canvas
-          dpr={[1, 1.5]}
-          camera={{ position: [0, 1.55, 2.8], fov: 40 }}
+          dpr={[1, 1.75]}
+          shadows
+          camera={{ position: [0, 2.1, 3.4], fov: 38 }}
           gl={{ alpha: true, antialias: true }}
           style={{ width: '100%', height: '100%', background: 'transparent' }}
         >
           <Suspense fallback={null}>
-            <ShellScene
+            <ShellBoard
+              key={round}
               n={n}
-              order={order}
-              prizeId={prizeId}
-              phase={phase}
-              liftId={liftId}
-              pickId={pickId}
+              short={short}
+              round={round}
+              onWin={onSuccess}
+              onFail={() => setFail(true)}
             />
           </Suspense>
         </Canvas>
-        {phase === 'pick' && (
-          <div className="mg-shell3d-hits">
-            {order.map((_, slot) => (
-              <button
-                key={slot}
-                type="button"
-                className="mg-shell3d-hit"
-                aria-label={`Колпак ${slot + 1}`}
-                onClick={() => pick(slot)}
-              />
-            ))}
-          </div>
-        )}
       </div>
       <p className="mg-hint muted">
         {phase === 'preview'
-          ? 'Запомни, под каким колпаком шарик…'
+          ? 'Смотри, под каким колпаком шарик'
           : phase === 'shuffle'
-            ? 'Следи глазами за перемещениями'
+            ? 'Следи за перемещениями по дуге'
             : phase === 'pick'
-              ? 'Нажми на нужный колпак'
+              ? 'Кликни по колпаку'
               : '…'}
-      </p>
-      <p className="mg-hint muted" style={{ fontSize: 11, opacity: 0.7 }}>
-        Колпаки одинаковые — угадывай по движению, не по цвету
       </p>
     </div>
   )

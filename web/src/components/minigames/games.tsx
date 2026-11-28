@@ -309,16 +309,32 @@ function ShellGame({ today, onSuccess }: Omit<Props, 'id'>) {
 }
 
 /** 4. Trace */
+/** Trace — thin path, arms in order, leave path = fail */
 function TraceInner({ win }: { win: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [progress, setProgress] = useState(0)
+  const [arm, setArm] = useState(0)
   const [round, setRound] = useState(0)
+  const [fail, setFail] = useState(false)
   const drawing = useRef(false)
   const covered = useRef(new Set<number>())
-  const checkpoints = 30
+  const offPath = useRef(0)
   const done = useRef(false)
+  const armRef = useRef(0)
+  const ARMS = 6
+  const PER_ARM = 8
+  const NEED = 0.96
+  const HIT = 18
 
-  const drawGuide = useCallback(() => {
+  const geom = useCallback(() => {
+    const c = canvasRef.current
+    if (!c) return null
+    const w = c.width
+    const h = c.height
+    return { w, h, cx: w / 2, cy: h / 2, r: Math.min(w, h) * 0.36 }
+  }, [])
+
+  const drawGuide = useCallback((activeArm: number, coveredSet: Set<number>) => {
     const c = canvasRef.current
     if (!c) return
     const ctx = c.getContext('2d')
@@ -326,70 +342,115 @@ function TraceInner({ win }: { win: () => void }) {
     const w = (c.width = Math.floor(c.clientWidth * 2))
     const h = (c.height = Math.floor(c.clientHeight * 2))
     ctx.clearRect(0, 0, w, h)
-    // Soft plate
-    const grd = ctx.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, Math.min(w, h) * 0.48)
-    grd.addColorStop(0, 'rgba(255,246,236,0.12)')
-    grd.addColorStop(1, 'rgba(255,246,236,0)')
-    ctx.fillStyle = grd
-    ctx.fillRect(0, 0, w, h)
-    ctx.strokeStyle = 'rgba(180,210,255,0.55)'
-    ctx.lineWidth = 5
-    ctx.lineCap = 'round'
     const cx = w / 2
     const cy = h / 2
-    const r = Math.min(w, h) * 0.34
-    ctx.beginPath()
-    for (let i = 0; i < 6; i++) {
+    const r = Math.min(w, h) * 0.36
+    for (let i = 0; i < ARMS; i++) {
       const a = (Math.PI / 3) * i - Math.PI / 2
+      const doneArm = [...Array(PER_ARM)].every((_, k) => coveredSet.has(i * PER_ARM + k))
+      ctx.strokeStyle =
+        i === activeArm ? 'rgba(255,200,87,0.95)' : doneArm ? 'rgba(125,255,179,0.55)' : 'rgba(180,210,255,0.28)'
+      ctx.lineWidth = i === activeArm ? 3.5 : 2.5
+      ctx.lineCap = 'round'
+      ctx.beginPath()
       ctx.moveTo(cx, cy)
       ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r)
-      const mx = cx + Math.cos(a) * r * 0.55
-      const my = cy + Math.sin(a) * r * 0.55
+      const mx = cx + Math.cos(a) * r * 0.58
+      const my = cy + Math.sin(a) * r * 0.58
       const perp = a + Math.PI / 2
-      ctx.moveTo(mx - Math.cos(perp) * r * 0.18, my - Math.sin(perp) * r * 0.18)
-      ctx.lineTo(mx + Math.cos(perp) * r * 0.18, my + Math.sin(perp) * r * 0.18)
+      ctx.moveTo(mx - Math.cos(perp) * r * 0.16, my - Math.sin(perp) * r * 0.16)
+      ctx.lineTo(mx + Math.cos(perp) * r * 0.16, my + Math.sin(perp) * r * 0.16)
+      ctx.stroke()
     }
-    ctx.stroke()
   }, [])
 
   useEffect(() => {
     covered.current.clear()
+    offPath.current = 0
     done.current = false
+    armRef.current = 0
     setProgress(0)
-    drawGuide()
+    setArm(0)
+    setFail(false)
+    drawGuide(0, covered.current)
   }, [round, drawGuide])
 
   const hitTest = (clientX: number, clientY: number) => {
-    if (done.current) return
+    if (done.current || fail) return
     const c = canvasRef.current
-    if (!c) return
+    const g = geom()
+    if (!c || !g) return
     const rect = c.getBoundingClientRect()
-    const px = ((clientX - rect.left) / rect.width) * c.width
-    const py = ((clientY - rect.top) / rect.height) * c.height
-    const cx = c.width / 2
-    const cy = c.height / 2
-    const r = Math.min(c.width, c.height) * 0.34
-    for (let i = 0; i < checkpoints; i++) {
-      const arm = Math.floor(i / 5)
-      const t = (i % 5) / 4
-      const a = (Math.PI / 3) * arm - Math.PI / 2
+    const px = ((clientX - rect.left) / rect.width) * g.w
+    const py = ((clientY - rect.top) / rect.height) * g.h
+    const { cx, cy, r } = g
+    let onPath = false
+    const active = armRef.current
+    for (let k = 0; k < PER_ARM; k++) {
+      const t = k / (PER_ARM - 1)
+      const a = (Math.PI / 3) * active - Math.PI / 2
       const tx = cx + Math.cos(a) * r * t
       const ty = cy + Math.sin(a) * r * t
-      if (Math.hypot(px - tx, py - ty) < 32) covered.current.add(i)
+      if (Math.hypot(px - tx, py - ty) < HIT) {
+        onPath = true
+        covered.current.add(active * PER_ARM + k)
+      }
+      // cross-bar mid
+      if (t > 0.45 && t < 0.7) {
+        const mx = cx + Math.cos(a) * r * 0.58
+        const my = cy + Math.sin(a) * r * 0.58
+        const perp = a + Math.PI / 2
+        for (const s of [-1, 0, 1]) {
+          const bx = mx + Math.cos(perp) * r * 0.16 * s
+          const by = my + Math.sin(perp) * r * 0.16 * s
+          if (Math.hypot(px - bx, py - by) < HIT) {
+            onPath = true
+            covered.current.add(active * PER_ARM + k)
+          }
+        }
+      }
+    }
+    if (!onPath) {
+      offPath.current += 1
+      if (offPath.current > 14) {
+        gameAudio.playMiss()
+        setFail(true)
+        return
+      }
+    } else {
+      offPath.current = Math.max(0, offPath.current - 1)
     }
     const ctx = c.getContext('2d')
-    if (ctx) {
-      ctx.fillStyle = 'rgba(255,200,87,0.95)'
+    if (ctx && onPath) {
+      ctx.fillStyle = 'rgba(255,200,87,0.9)'
       ctx.beginPath()
-      ctx.arc(px, py, 8, 0, Math.PI * 2)
+      ctx.arc(px, py, 5, 0, Math.PI * 2)
       ctx.fill()
     }
-    const p = covered.current.size / checkpoints
+    const armDone = [...Array(PER_ARM)].every((_, k) => covered.current.has(active * PER_ARM + k))
+    if (armDone && active < ARMS - 1) {
+      const next = active + 1
+      armRef.current = next
+      setArm(next)
+      drawGuide(next, covered.current)
+    } else {
+      drawGuide(active, covered.current)
+    }
+    const p = covered.current.size / (ARMS * PER_ARM)
     setProgress(p)
-    if (p >= 0.92) {
+    if (p >= NEED) {
       done.current = true
       win()
     }
+  }
+
+  if (fail) {
+    return (
+      <FailBar
+        text="Съехала с линии — веди точнее"
+        onRetry={() => setRound((r) => r + 1)}
+      />
+    )
   }
 
   return (
@@ -413,17 +474,9 @@ function TraceInner({ win }: { win: () => void }) {
       <div className="mg-progress">
         <div style={{ width: `${Math.min(100, progress * 100)}%` }} />
       </div>
-      <p className="mg-hint muted">Контур · {Math.round(progress * 100)}% / 92%</p>
-      {progress > 0 && progress < 0.92 && (
-        <button
-          type="button"
-          className="btn btn-ghost"
-          style={{ width: '100%', marginTop: 8 }}
-          onClick={() => setRound((r) => r + 1)}
-        >
-          Сбросить линию
-        </button>
-      )}
+      <p className="mg-hint muted">
+        Луч {arm + 1}/{ARMS} · {Math.round(progress * 100)}% / {Math.round(NEED * 100)}% · не съезжай
+      </p>
     </div>
   )
 }
@@ -866,27 +919,59 @@ function MatchPairsGame({ onSuccess }: Omit<Props, 'id' | 'today'>) {
   )
 }
 
-/** 10. Stocking sort */
+/** 10. Stocking sort — SVG stockings + ribbon-coded boxes */
+function StockingSvg({ color }: { color: string }) {
+  return (
+    <svg viewBox="0 0 64 88" className="mg-stock-svg" aria-hidden>
+      <path
+        d="M18 8h28c3 0 5 2 5 5v14H13V13c0-3 2-5 5-5z"
+        fill="#fff6ec"
+      />
+      <path
+        d="M13 26h38v22c0 4-2 7-6 9l-8 4c-6 3-10 8-10 14v5H27v-5c0-4 2-8 7-11l8-4c2-1 3-2 3-4V34H21v16c0 2-1 3-3 3s-3-1-3-3V26z"
+        fill={color}
+      />
+      <path d="M13 26h38" stroke="rgba(0,0,0,0.15)" strokeWidth="2" />
+      <circle cx="44" cy="48" r="3" fill="rgba(255,246,236,0.35)" />
+    </svg>
+  )
+}
+
+function GiftBoxSvg({ color }: { color: string }) {
+  return (
+    <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden>
+      <rect x="6" y="16" width="36" height="26" rx="3" fill={color} />
+      <rect x="6" y="16" width="36" height="8" fill="rgba(255,255,255,0.22)" />
+      <rect x="22" y="16" width="5" height="26" fill="#ffc857" />
+      <rect x="6" y="26" width="36" height="5" fill="#ffc857" />
+      <circle cx="24.5" cy="16" r="5" fill="#ff5d6c" />
+      <circle cx="20" cy="14" r="3.5" fill="#ff5d6c" />
+      <circle cx="29" cy="14" r="3.5" fill="#ff5d6c" />
+    </svg>
+  )
+}
+
 function StockingSortInner({ win }: { win: () => void }) {
   const gifts = useMemo(
     () =>
       [
-        { id: 'r', color: '#ff5d6c', label: 'Красный' },
-        { id: 'g', color: '#7dffb3', label: 'Зелёный' },
-        { id: 'b', color: '#9ec9ff', label: 'Синий' },
-        { id: 'y', color: '#ffc857', label: 'Золотой' },
+        { id: 'r', color: '#c23b4a', label: 'Алый' },
+        { id: 'g', color: '#2f8f5b', label: 'Еловый' },
+        { id: 'b', color: '#3d6fb8', label: 'Синий' },
+        { id: 'y', color: '#c9922e', label: 'Золото' },
       ].sort(() => Math.random() - 0.5),
     [],
   )
-  const [left, setLeft] = useState(gifts.map((g) => g.id))
+  const [left, setLeft] = useState(() => gifts.map((g) => g.id).sort(() => Math.random() - 0.5))
+  const [filled, setFilled] = useState<string[]>([])
   const [selected, setSelected] = useState<string | null>(null)
   const [errors, setErrors] = useState(0)
   const [fail, setFail] = useState(false)
   const [round, setRound] = useState(0)
 
   useEffect(() => {
-    if (left.length === 0) win()
-  }, [left, win])
+    if (left.length === 0 && filled.length === gifts.length) win()
+  }, [left, filled, gifts.length, win])
 
   if (fail) {
     return (
@@ -894,6 +979,7 @@ function StockingSortInner({ win }: { win: () => void }) {
         onRetry={() => {
           setRound((r) => r + 1)
           setLeft(gifts.map((g) => g.id).sort(() => Math.random() - 0.5))
+          setFilled([])
           setSelected(null)
           setErrors(0)
           setFail(false)
@@ -909,13 +995,15 @@ function StockingSortInner({ win }: { win: () => void }) {
           <button
             key={g.id}
             type="button"
-            className="mg-stocking"
-            style={{ ['--sock' as string]: g.color }}
+            className={`mg-stocking-btn${filled.includes(g.id) ? ' filled' : ''}${
+              selected === g.id ? ' target' : ''
+            }`}
             onClick={() => {
-              if (!selected) return
+              if (!selected || filled.includes(g.id)) return
               if (selected === g.id) {
                 gameAudio.playTap()
                 setLeft((L) => L.filter((x) => x !== selected))
+                setFilled((f) => [...f, g.id])
                 setSelected(null)
               } else {
                 gameAudio.playMiss()
@@ -926,7 +1014,12 @@ function StockingSortInner({ win }: { win: () => void }) {
               }
             }}
           >
-            <span className="mg-stocking-cuff" />
+            <StockingSvg color={g.color} />
+            {filled.includes(g.id) && (
+              <span className="mg-stock-filled">
+                <GiftBoxSvg color={g.color} />
+              </span>
+            )}
             <span className="mg-stocking-label">{g.label}</span>
           </button>
         ))}
@@ -939,18 +1032,17 @@ function StockingSortInner({ win }: { win: () => void }) {
               key={id}
               type="button"
               className={`mg-gift-chip${selected === id ? ' selected' : ''}`}
-              style={{ ['--chip' as string]: g.color }}
               onClick={() => {
                 gameAudio.playTap()
                 setSelected(id)
               }}
             >
-              🎁
+              <GiftBoxSvg color={g.color} />
             </button>
           )
         })}
       </div>
-      <p className="mg-hint muted">Ошибок {errors}/3</p>
+      <p className="mg-hint muted">Положи коробку в носок того же цвета · ошибок {errors}/3</p>
     </div>
   )
 }
@@ -963,26 +1055,65 @@ function StockingSortGame({ onSuccess }: Omit<Props, 'id' | 'today'>) {
   )
 }
 
-/** 11. Find odd */
+/** 11. Find odd — same color family, tiny cue (not “one red among green”) */
+type OddCue = 'no-shine' | 'tilt' | 'crack' | 'cap-miss' | 'small'
+
+function SubtleBall({
+  cue,
+  odd,
+}: {
+  cue: OddCue
+  odd: boolean
+}) {
+  const color = '#3dcf7a'
+  const rot = odd && cue === 'tilt' ? -14 : 0
+  const scale = odd && cue === 'small' ? 0.88 : 1
+  return (
+    <svg width="40" height="40" viewBox="0 0 32 32" style={{ transform: `rotate(${rot}deg) scale(${scale})` }} aria-hidden>
+      <circle cx="16" cy="18" r="10" fill={color} stroke="#2a9e5c" strokeWidth="1.5" />
+      <rect
+        x="14"
+        y="5"
+        width="4"
+        height="5"
+        rx="1"
+        fill={odd && cue === 'cap-miss' ? '#8a7a60' : '#ffc857'}
+        stroke={odd && cue === 'cap-miss' ? '#6a5a40' : '#e0a830'}
+        strokeWidth="1"
+      />
+      {!(odd && cue === 'no-shine') && (
+        <>
+          <circle cx="12" cy="15" r="1.6" fill="#fff6ec" opacity="0.75" />
+          <circle cx="20" cy="20" r="1.1" fill="#fff6ec" opacity="0.45" />
+        </>
+      )}
+      {odd && cue === 'crack' && (
+        <path d="M14 12l2 5 3-3" stroke="#1a4030" strokeWidth="1.4" fill="none" opacity="0.7" />
+      )}
+    </svg>
+  )
+}
+
 function FindOddInner({ win }: { win: () => void }) {
   const [round, setRound] = useState(0)
   const puzzle = useMemo(() => {
-    const kinds: OrnamentKind[] = ['ball-r', 'ball-g', 'ball-b', 'bow', 'star']
-    const base = kinds[Math.floor(Math.random() * kinds.length)]
-    let odd = kinds[Math.floor(Math.random() * kinds.length)]
-    while (odd === base) odd = kinds[Math.floor(Math.random() * kinds.length)]
-    const oddAt = Math.floor(Math.random() * 9)
-    return { base, odd, oddAt }
+    const cues: OddCue[] = ['no-shine', 'tilt', 'crack', 'cap-miss', 'small']
+    return {
+      cue: cues[Math.floor(Math.random() * cues.length)],
+      oddAt: Math.floor(Math.random() * 12),
+    }
   }, [round])
   const [fail, setFail] = useState(false)
+  const [lives, setLives] = useState(2)
 
   if (fail) {
     return (
       <FailBar
-        text="Не та"
+        text="Мимо — смотри внимательнее"
         onRetry={() => {
           setRound((r) => r + 1)
           setFail(false)
+          setLives(2)
         }}
       />
     )
@@ -990,28 +1121,30 @@ function FindOddInner({ win }: { win: () => void }) {
 
   return (
     <div className="mg-odd">
-      <div className="mg-odd-grid">
-        {Array.from({ length: 9 }, (_, i) => {
-          const kind = i === puzzle.oddAt ? puzzle.odd : puzzle.base
-          return (
-            <button
-              key={i}
-              type="button"
-              className="mg-odd-cell"
-              onClick={() => {
-                if (i === puzzle.oddAt) {
-                  gameAudio.playTap()
-                  win()
-                } else {
-                  gameAudio.playMiss()
-                  setFail(true)
-                }
-              }}
-            >
-              <OrnamentIcon kind={kind} size={34} />
-            </button>
-          )
-        })}
+      <p className="mg-hint muted" style={{ marginTop: 0 }}>
+        Все шары зелёные. Один чуть другой · попыток {lives}
+      </p>
+      <div className="mg-odd-grid mg-odd-grid-12">
+        {Array.from({ length: 12 }, (_, i) => (
+          <button
+            key={i}
+            type="button"
+            className="mg-odd-cell"
+            onClick={() => {
+              if (i === puzzle.oddAt) {
+                gameAudio.playTap()
+                win()
+              } else {
+                gameAudio.playMiss()
+                const left = lives - 1
+                setLives(left)
+                if (left <= 0) setFail(true)
+              }
+            }}
+          >
+            <SubtleBall cue={puzzle.cue} odd={i === puzzle.oddAt} />
+          </button>
+        ))}
       </div>
     </div>
   )
@@ -1025,68 +1158,73 @@ function FindOddGame({ onSuccess }: Omit<Props, 'id' | 'today'>) {
   )
 }
 
-/** 12. Wrap gift */
-const WRAP_STEPS = [
-  { id: 'paper', label: 'Бумага', icon: '📜' },
-  { id: 'ribbon', label: 'Лента', icon: '🎀' },
-  { id: 'bow', label: 'Бант', icon: '❁' },
-  { id: 'tag', label: 'Бирка', icon: '🏷' },
-] as const
-
+/** 12. Wrap gift — align ribbon to target angle (timing/precision) */
 function WrapGiftInner({ win }: { win: () => void }) {
-  const [step, setStep] = useState(0)
-  const [fail, setFail] = useState(false)
   const [round, setRound] = useState(0)
-  const order = useMemo(
-    () => [...WRAP_STEPS].sort(() => Math.random() - 0.5),
-    [round],
-  )
+  const target = useMemo(() => 20 + Math.floor(Math.random() * 140), [round])
+  const [angle, setAngle] = useState(0)
+  const [spinning, setSpinning] = useState(true)
+  const [locked, setLocked] = useState(false)
+  const [fail, setFail] = useState(false)
+  const raf = useRef(0)
+
+  useEffect(() => {
+    setAngle(0)
+    setSpinning(true)
+    setLocked(false)
+    setFail(false)
+    const speed = 1.8 + Math.random() * 0.8
+    let a = 0
+    const tick = () => {
+      a = (a + speed) % 180
+      setAngle(a)
+      raf.current = requestAnimationFrame(tick)
+    }
+    raf.current = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf.current)
+  }, [round])
+
+  const stop = () => {
+    if (!spinning || locked) return
+    cancelAnimationFrame(raf.current)
+    setSpinning(false)
+    setLocked(true)
+    const diff = Math.abs(angle - target)
+    const err = Math.min(diff, 180 - diff)
+    if (err <= 9) {
+      gameAudio.playHit()
+      window.setTimeout(win, 280)
+    } else {
+      gameAudio.playMiss()
+      setFail(true)
+    }
+  }
 
   if (fail) {
     return (
       <FailBar
-        onRetry={() => {
-          setRound((r) => r + 1)
-          setStep(0)
-          setFail(false)
-        }}
+        text={`Мимо на ${Math.round(Math.min(Math.abs(angle - target), 180 - Math.abs(angle - target)))}°`}
+        onRetry={() => setRound((r) => r + 1)}
       />
     )
   }
 
   return (
     <div className="mg-wrap">
-      <div className="mg-wrap-box" data-step={step}>
-        <div className="mg-wrap-layer paper" />
-        <div className="mg-wrap-layer ribbon" />
-        <div className="mg-wrap-layer bow" />
-        <div className="mg-wrap-layer tag">❤</div>
+      <div className="mg-wrap-stage">
+        <div className="mg-wrap-box-3d">
+          <div className="mg-wrap-face" />
+          {/* target ghost ribbon */}
+          <div className="mg-wrap-ribbon ghost" style={{ transform: `translate(-50%,-50%) rotate(${target}deg)` }} />
+          {/* player ribbon */}
+          <div className="mg-wrap-ribbon live" style={{ transform: `translate(-50%,-50%) rotate(${angle}deg)` }} />
+          <div className="mg-wrap-bow" />
+        </div>
       </div>
-      <p className="mg-hint muted">Шаг {step + 1} из {WRAP_STEPS.length}</p>
-      <div className="mg-toy-row">
-        {order.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            className="mg-wrap-btn"
-            disabled={step >= WRAP_STEPS.length}
-            onClick={() => {
-              if (WRAP_STEPS[step].id === s.id) {
-                gameAudio.playTap()
-                const next = step + 1
-                setStep(next)
-                if (next >= WRAP_STEPS.length) win()
-              } else {
-                gameAudio.playMiss()
-                setFail(true)
-              }
-            }}
-          >
-            <span>{s.icon}</span>
-            <span>{s.label}</span>
-          </button>
-        ))}
-      </div>
+      <p className="mg-hint muted">Останови ленту, когда совпадёт с бледной</p>
+      <button type="button" className="btn btn-primary" style={{ width: '100%' }} onClick={stop} disabled={locked}>
+        {spinning ? 'Стоп!' : '…'}
+      </button>
     </div>
   )
 }
