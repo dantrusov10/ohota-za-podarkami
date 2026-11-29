@@ -7,12 +7,19 @@ import { MINIGAME_META, type MinigameId } from '../game/minigames'
 const ALL_IDS = Object.keys(MINIGAME_META) as MinigameId[]
 
 export function MinigamesTestView() {
-  const { setView, today } = useGame()
+  const { setView, today, completeMinigame, minigamePassed } = useGame()
   const [active, setActive] = useState<MinigameId | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [passed, setPassed] = useState<Partial<Record<MinigameId, boolean>>>({})
+  const [readyForField, setReadyForField] = useState(false)
 
   const meta = useMemo(() => (active ? MINIGAME_META[active] : null), [active])
+
+  const goFieldUnlocked = () => {
+    if (!minigamePassed) completeMinigame()
+    window.location.hash = ''
+    setView('home')
+  }
 
   return (
     <motion.div
@@ -21,11 +28,13 @@ export function MinigamesTestView() {
       className="stack minigames-lab"
     >
       <header>
-        <p className="kicker kicker-glow">Песочница · без поля</p>
+        <p className="kicker kicker-glow">Песочница</p>
         <h1 className="display hero-title" style={{ fontSize: 34 }}>
           Тест мини-игр
         </h1>
-        <p className="muted hero-sub">Все чудеса дня по одной ссылке — без выстрелов и клеток.</p>
+        <p className="muted hero-sub">
+          Пройди игру → «На поле» — чудо дня засчитается, можно открыть клетку и увидеть стих.
+        </p>
       </header>
 
       <div className="card card-festive" style={{ display: 'grid', gap: 10 }}>
@@ -40,6 +49,7 @@ export function MinigamesTestView() {
               onClick={() => {
                 setActive(id)
                 setAttempt((a) => a + 1)
+                setReadyForField(false)
               }}
             >
               <span>
@@ -57,15 +67,13 @@ export function MinigamesTestView() {
       {active && meta && (
         <div className="card card-festive mg-lab-play">
           <p className="status-chip ready">Сейчас · {meta.title}</p>
-          <p className="muted hero-sub" style={{ margin: '8px 0 12px' }}>
-            {meta.blurb}
-          </p>
           <MinigamePlayer
             key={`${active}-${attempt}`}
             id={active}
             today={today}
             onSuccess={() => {
               setPassed((p) => ({ ...p, [active]: true }))
+              setReadyForField(true)
             }}
           />
           <button
@@ -74,11 +82,18 @@ export function MinigamesTestView() {
             style={{ width: '100%', marginTop: 12 }}
             onClick={() => {
               setAttempt((a) => a + 1)
+              setReadyForField(false)
             }}
           >
             Сбросить / заново
           </button>
         </div>
+      )}
+
+      {(readyForField || minigamePassed) && (
+        <button type="button" className="btn btn-primary" onClick={goFieldUnlocked}>
+          На поле · открыть клетку со стихом
+        </button>
       )}
 
       <button
@@ -89,7 +104,7 @@ export function MinigamesTestView() {
           setView('home')
         }}
       >
-        ← На поле охоты
+        ← На поле без засчёта
       </button>
     </motion.div>
   )

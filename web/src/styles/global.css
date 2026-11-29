@@ -1694,10 +1694,29 @@ button {
   }
 }
 
-/* ===== Minigames ===== */
-.minigame-sheet { max-height: min(88dvh, 720px); overflow: auto; }
-.mg-hint { text-align: center; font-size: 13px; margin-top: 10px; }
-.mg-fail { text-align: center; padding: 12px 0; display: grid; gap: 12px; }
+/* ===== Minigames (premium stage) ===== */
+.minigame-sheet {
+  max-height: min(88dvh, 720px);
+  overflow: auto;
+  background:
+    radial-gradient(ellipse at 20% 0%, rgba(255, 180, 100, 0.16), transparent 45%),
+    radial-gradient(ellipse at 90% 10%, rgba(255, 90, 120, 0.12), transparent 40%),
+    linear-gradient(165deg, rgba(42, 24, 56, 0.96), rgba(18, 10, 28, 0.98));
+  border: 1px solid rgba(255, 200, 87, 0.28);
+  box-shadow:
+    0 30px 80px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 246, 236, 0.12);
+}
+.mg-hint { text-align: center; font-size: 13px; margin-top: 10px; letter-spacing: 0.01em; }
+.mg-fail {
+  text-align: center;
+  padding: 18px 12px;
+  display: grid;
+  gap: 14px;
+  border-radius: 18px;
+  background: rgba(255, 80, 100, 0.08);
+  border: 1px solid rgba(255, 90, 110, 0.25);
+}
 .mg-tree-silhouette {
   position: relative; height: 200px; margin: 0 auto 12px;
   background: linear-gradient(180deg, transparent 8%, rgba(40, 120, 70, 0.35) 8% 28%, transparent 28% 32%, rgba(30, 100, 60, 0.4) 32% 55%, transparent 55% 58%, rgba(22, 80, 48, 0.45) 58% 88%, transparent 88%);
@@ -1714,14 +1733,31 @@ button {
 .mg-slot-ball-g { right: 28%; top: 36%; }
 .mg-slot-ball-b { left: 38%; top: 54%; }
 .mg-slot-bow { right: 34%; top: 58%; }
-.mg-toy-row, .mg-letter-row, .mg-simon-row, .mg-shell-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-.mg-toy, .mg-letter {
-  width: 48px; height: 48px; border-radius: 14px;
-  background: rgba(255,246,236,0.1); border: 1px solid rgba(255,246,236,0.18);
-  font-size: 20px;
+.mg-toy-row, .mg-letter-row, .mg-simon-row, .mg-shell-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
 }
-.mg-toy.selected { box-shadow: 0 0 0 2px #ffc857; }
-.mg-toy.junk { opacity: 0.75; }
+.mg-toy, .mg-letter {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background:
+    linear-gradient(145deg, rgba(255,246,236,0.18), rgba(60,24,48,0.45));
+  border: 1px solid rgba(255,200,87,0.28);
+  font-size: 20px;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.16),
+    0 8px 18px rgba(0,0,0,0.28);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.mg-toy:hover, .mg-letter:hover { transform: translateY(-2px); }
+.mg-toy.selected {
+  box-shadow: 0 0 0 2px #ffc857, 0 0 20px rgba(255,200,87,0.35);
+  transform: translateY(-2px) scale(1.04);
+}
+.mg-toy.junk { opacity: 0.8; filter: saturate(0.7); }
 .mg-bulb {
   width: 56px; height: 56px; border-radius: 50%;
   opacity: 0.45; box-shadow: 0 0 0 2px rgba(255,255,255,0.15);
@@ -1741,32 +1777,93 @@ button {
   background: rgba(0,0,0,0.25); touch-action: none;
 }
 .mg-progress {
-  height: 8px; border-radius: 999px; background: rgba(255,246,236,0.12); margin-top: 10px; overflow: hidden;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255,246,236,0.1);
+  margin-top: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(255,246,236,0.12);
 }
 .mg-progress > div {
-  height: 100%; background: linear-gradient(90deg, #ffc857, #ff5d6c); border-radius: inherit;
+  height: 100%;
+  background: linear-gradient(90deg, #ffc857, #ff7a6e 70%, #ff5d6c);
+  border-radius: inherit;
+  box-shadow: 0 0 12px rgba(255,200,87,0.45);
 }
-.mg-word-out { text-align: center; font-size: 36px; letter-spacing: 0.12em; min-height: 48px; }
+.mg-word-out {
+  text-align: center;
+  font-size: 36px;
+  letter-spacing: 0.14em;
+  min-height: 56px;
+  font-family: var(--font-display);
+}
 .mg-shoot-field {
-  position: relative; height: 240px; border-radius: 18px;
-  background: rgba(0,0,0,0.22); overflow: hidden; margin-top: 8px;
+  position: relative;
+  height: 240px;
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255,200,87,0.14), transparent 55%),
+    linear-gradient(180deg, rgba(50,70,110,0.35), rgba(10,6,18,0.55));
+  overflow: hidden;
+  margin-top: 8px;
+  border: 1px solid rgba(158,201,255,0.22);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.1);
 }
 .mg-flake-btn {
-  position: absolute; top: 0; width: 42px; height: 42px; border-radius: 50%;
-  font-size: 20px; background: rgba(255,246,236,0.15);
-}
-.mg-flake-btn.gold { background: rgba(255,200,87,0.35); color: #ffc857; }
-.mg-flake-btn.coal { background: rgba(40,20,30,0.8); color: #ff5d6c; }
-.mg-rhythm-pad { width: 100%; min-height: 88px; font-size: 22px; }
-.mg-ice-grid { display: grid; gap: 8px; }
-.mg-ice-cell {
-  aspect-ratio: 1; border-radius: 14px;
-  background: rgba(158,201,255,0.12); border: 1px solid rgba(158,201,255,0.25);
+  position: absolute;
+  top: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
   font-size: 20px;
+  background: rgba(255,246,236,0.16);
+  border: 1px solid rgba(255,246,236,0.2);
+  box-shadow: 0 8px 16px rgba(0,0,0,0.25);
 }
-.mg-ice-cell.you { background: rgba(255,200,87,0.28); }
-.mg-ice-cell.goal { background: rgba(255,93,108,0.28); }
-.mg-ice-cell.crack { background: rgba(255,80,80,0.35); border-color: #ff5d6c; }
+.mg-flake-btn.gold {
+  background: radial-gradient(circle at 35% 30%, #ffe9a8, #ffc857 55%, #c9922e);
+  color: #1a1024;
+  box-shadow: 0 0 18px rgba(255,200,87,0.55);
+}
+.mg-flake-btn.coal {
+  background: radial-gradient(circle at 35% 30%, #5a4050, #1a1020);
+  color: #ff5d6c;
+  border-color: rgba(255,90,110,0.35);
+}
+.mg-rhythm-pad {
+  width: 100%;
+  min-height: 96px;
+  font-size: 22px;
+  border-radius: 22px !important;
+  letter-spacing: 0.02em;
+}
+.mg-ice-grid { display: grid; gap: 10px; }
+.mg-ice-cell {
+  aspect-ratio: 1;
+  border-radius: 16px;
+  background:
+    linear-gradient(160deg, rgba(220,235,255,0.28), rgba(80,120,180,0.2));
+  border: 1px solid rgba(180,210,255,0.35);
+  font-size: 20px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 8px 16px rgba(0,0,0,0.2);
+}
+.mg-ice-cell.you {
+  background: linear-gradient(160deg, rgba(255,220,140,0.45), rgba(255,160,80,0.3));
+  border-color: rgba(255,200,87,0.55);
+}
+.mg-ice-cell.goal {
+  background: linear-gradient(160deg, rgba(255,140,160,0.4), rgba(200,60,90,0.3));
+  border-color: rgba(255,93,108,0.5);
+}
+.mg-ice-cell.crack {
+  background: linear-gradient(160deg, rgba(255,100,100,0.35), rgba(80,20,40,0.4));
+  border-color: #ff5d6c;
+  animation: mg-crack-pulse 0.9s ease-in-out infinite;
+}
+@keyframes mg-crack-pulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.15); }
+}
 
 .mg-shake { animation: mg-shake 0.35s ease; }
 @keyframes mg-shake {
@@ -1905,28 +2002,38 @@ button {
 
 /* Rules + success */
 .mg-rules {
-  padding: 4px 2px 8px;
+  padding: 8px 4px 10px;
+  border-radius: 18px;
+  background: rgba(255,246,236,0.05);
+  border: 1px solid rgba(255,200,87,0.18);
 }
 .mg-rules-title {
-  margin: 0 0 8px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
   color: #ffd7a8;
 }
 .mg-rules-list {
   margin: 0;
   padding-left: 18px;
   display: grid;
-  gap: 6px;
-  color: rgba(255, 246, 236, 0.88);
+  gap: 8px;
+  color: rgba(255, 246, 236, 0.9);
   font-size: 14px;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 .mg-success {
   position: relative;
   text-align: center;
-  padding: 18px 8px 8px;
+  padding: 22px 10px 10px;
   overflow: hidden;
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255,200,87,0.18), transparent 55%),
+    rgba(255,246,236,0.04);
+  border: 1px solid rgba(255,200,87,0.25);
 }
 .mg-success-emoji {
   font-size: 42px;

@@ -1,4 +1,5 @@
 import { createInitialState } from '../game/logic'
+import { mergePrizeCatalog } from '../game/seed'
 import { STORAGE_KEY, type GameState } from '../game/types'
 
 export function loadState(): GameState {
@@ -8,6 +9,7 @@ export function loadState(): GameState {
     const parsed = JSON.parse(raw) as GameState
     if (!parsed?.version || !parsed.cells?.length) return createInitialState()
     if (!parsed.minigamePassed) parsed.minigamePassed = {}
+    parsed.prizes = mergePrizeCatalog(parsed.prizes ?? [])
     return parsed
   } catch {
     return createInitialState()
@@ -25,5 +27,7 @@ export function exportState(state: GameState): string {
 export function importState(json: string): GameState {
   const parsed = JSON.parse(json) as GameState
   if (!parsed?.version || !parsed.cells) throw new Error('Неверный файл сохранения')
+  if (!parsed.minigamePassed) parsed.minigamePassed = {}
+  parsed.prizes = mergePrizeCatalog(parsed.prizes ?? [])
   return parsed
 }

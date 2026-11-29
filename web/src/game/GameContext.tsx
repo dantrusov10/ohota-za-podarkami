@@ -108,6 +108,15 @@ export function GameProvider({ children }: { children: ReactNode }) {
     void pushRemoteState(next)
   }, [])
 
+  const persistWith = useCallback((fn: (prev: GameState) => GameState) => {
+    setState((prev) => {
+      const next = fn(prev)
+      saveState(next)
+      void pushRemoteState(next)
+      return next
+    })
+  }, [])
+
   const minigamePassed = hasPassedMinigame(state, today)
 
   useEffect(() => {
@@ -200,31 +209,42 @@ export function GameProvider({ children }: { children: ReactNode }) {
     openMinigame: () => setMinigameOpen(true),
     closeMinigame: () => setMinigameOpen(false),
     completeMinigame: () => {
-      const id = getMinigameIdForDate(state, today)
-      persist(passMinigame(state, today, id))
+      // Functional update — иначе в тест-режиме можно затереть свежий state
+      persistWith((prev) => {
+        const id = getMinigameIdForDate(prev, today)
+        return passMinigame(prev, today, id)
+      })
       setMinigameOpen(false)
       gameAudio.playHit()
     },
     canSelectCell,
-    resetTodayMinigame: () => persist(resetMinigameForDate(state, today)),
+    resetTodayMinigame: () => persistWith((prev) => resetMinigameForDate(prev, today)),
     selected,
     clearSelected: () => setSelected(null),
     confirmShot: () => {
       if (!selected) return null
+      const coordinate = selected
+      let cellOut: Cell | null = null
+      let prizeOut: Prize | null = null
       try {
-        const next = revealCell(state, selected, today)
-        const cell = next.cells.find((c) => c.coordinate === selected)!
-        const prize = cell.prizeId ? next.prizes.find((p) => p.id === cell.prizeId) : null
-        persist(next)
-        setLastResult(cell)
+        persistWith((prev) => {
+          const next = revealCell(prev, coordinate, today)
+          cellOut = next.cells.find((c) => c.coordinate === coordinate) ?? null
+          if (cellOut?.prizeId) {
+            prizeOut = next.prizes.find((p) => p.id === cellOut!.prizeId) ?? null
+          }
+          return next
+        })
+        if (!cellOut) return null
+        setLastResult(cellOut)
         setSelected(null)
         gameAudio.playOpen()
         window.setTimeout(() => {
-          if (prize?.isGuarantee) gameAudio.playGuarantee()
-          else if (cell.outcome === 'hit') gameAudio.playHit()
+          if (prizeOut?.isGuarantee) gameAudio.playGuarantee()
+          else if (cellOut?.outcome === 'hit') gameAudio.playHit()
           else gameAudio.playMiss()
         }, 200)
-        return cell
+        return cellOut
       } catch {
         return null
       }

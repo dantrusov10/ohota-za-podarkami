@@ -180,3 +180,31 @@ export function createSeedPrizes(): Prize[] {
     status: 'bought' as const,
   }))
 }
+
+/** Каталог намёков/имён по номеру коробки — для миграции старых save */
+export function prizeCatalogByPackaging(): Map<string, { name: string; hintVerse?: string }> {
+  const map = new Map<string, { name: string; hintVerse?: string }>()
+  for (const p of createSeedPrizes()) {
+    map.set(p.packagingId, { name: p.name, hintVerse: p.hintVerse })
+  }
+  return map
+}
+
+export function hintVerseForPackaging(packagingId: string | null | undefined): string | null {
+  if (!packagingId) return null
+  return prizeCatalogByPackaging().get(packagingId)?.hintVerse ?? null
+}
+
+/** Подтянуть имена и стихи в уже сохранённую игру */
+export function mergePrizeCatalog(prizes: Prize[]): Prize[] {
+  const cat = prizeCatalogByPackaging()
+  return prizes.map((p) => {
+    const fresh = cat.get(p.packagingId)
+    if (!fresh) return p
+    return {
+      ...p,
+      name: fresh.name || p.name,
+      hintVerse: fresh.hintVerse ?? p.hintVerse,
+    }
+  })
+}

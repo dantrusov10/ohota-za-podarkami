@@ -12,7 +12,7 @@ export function MinigameSheet() {
 
   return (
     <AnimatePresence>
-      {minigameOpen && !minigamePassed && (
+      {minigameOpen && (
         <motion.div
           className="modal-backdrop"
           initial={{ opacity: 0 }}
@@ -30,25 +30,47 @@ export function MinigameSheet() {
             <h2 className="display" style={{ margin: '10px 0 4px', fontSize: 30 }}>
               {meta.title}
             </h2>
-            <MinigamePlayer
-              key={`${id}-${attempt}`}
-              id={id}
-              today={today}
-              onSuccess={() => {
-                completeMinigame()
-              }}
-            />
-            <button
-              type="button"
-              className="btn btn-ghost"
-              style={{ width: '100%', marginTop: 12 }}
-              onClick={() => {
-                setAttempt((a) => a + 1)
-                closeMinigame()
-              }}
-            >
-              Закрыть
-            </button>
+            {minigamePassed ? (
+              <div className="mg-success">
+                <p className="mg-success-emoji">✦</p>
+                <h3 className="display" style={{ margin: '0 0 6px', fontSize: 28 }}>
+                  Чудо уже пройдено
+                </h3>
+                <p className="muted hero-sub" style={{ marginBottom: 16 }}>
+                  Можно открывать клетку на поле.
+                </p>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  style={{ width: '100%' }}
+                  onClick={closeMinigame}
+                >
+                  К полю
+                </button>
+              </div>
+            ) : (
+              <MinigamePlayer
+                key={`${id}-${attempt}`}
+                id={id}
+                today={today}
+                onSuccess={() => {
+                  completeMinigame()
+                }}
+              />
+            )}
+            {!minigamePassed && (
+              <button
+                type="button"
+                className="btn btn-ghost"
+                style={{ width: '100%', marginTop: 12 }}
+                onClick={() => {
+                  setAttempt((a) => a + 1)
+                  closeMinigame()
+                }}
+              >
+                Закрыть
+              </button>
+            )}
           </motion.div>
         </motion.div>
       )}

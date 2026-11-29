@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useGame } from '../game/GameContext'
 import { getGuaranteeForDate } from '../game/logic'
+import { hintVerseForPackaging } from '../game/seed'
 import { useCinematicReveal } from '../hooks/useCinematicReveal'
 import { CelebrateLottie } from './CelebrateLottie'
 import { fireGuaranteeConfetti, fireHitConfetti } from './Confetti'
@@ -116,6 +117,13 @@ export function ResultModal() {
   const prize = lastResult?.prizeId
     ? state.prizes.find((p) => p.id === lastResult.prizeId)
     : null
+  const packagingId =
+    prize?.packagingId ??
+    [...state.history]
+      .reverse()
+      .find((h) => lastResult && h.coordinate === lastResult.coordinate)?.packagingId ??
+    null
+  const verse = prize?.hintVerse ?? hintVerseForPackaging(packagingId)
   const isHoliday = Boolean(prize?.isGuarantee)
   const isNy = prize?.guaranteeDate?.endsWith('01-01')
   const isBd = prize?.guaranteeDate?.endsWith('01-08')
@@ -189,17 +197,17 @@ export function ResultModal() {
                     animate={{ scale: 1, opacity: 1 }}
                     transition={{ delay: 0.35, type: 'spring', stiffness: 260, damping: 12 }}
                   >
-                    Коробка {prize?.packagingId ?? '—'}
+                    Коробка {packagingId ?? '—'}
                   </motion.span>
                 </div>
-                {prize?.hintVerse && (
+                {lastResult.outcome === 'hit' && verse && (
                   <motion.p
                     className="gift-hint-verse"
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.45 }}
                   >
-                    {prize.hintVerse}
+                    {verse}
                   </motion.p>
                 )}
               </>
