@@ -24,6 +24,16 @@ export class ErrorBoundary extends Component<Props, State> {
             type="button"
             className="btn btn-primary"
             onClick={() => {
+              this.setState({ error: null })
+              window.location.reload()
+            }}
+          >
+            Перезагрузить
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
               try {
                 const raw = localStorage.getItem('ohota-za-podarkami-v2')
                 if (raw) {

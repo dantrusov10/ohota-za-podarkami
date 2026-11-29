@@ -3,7 +3,6 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useGame } from '../game/GameContext'
 import { getGuaranteeForDate } from '../game/logic'
 import { hintVerseForPackaging } from '../game/seed'
-import { useCinematicReveal } from '../hooks/useCinematicReveal'
 import { CelebrateLottie } from './CelebrateLottie'
 import { fireGuaranteeConfetti, fireHitConfetti } from './Confetti'
 import { FestiveGift } from './FestiveGift'
@@ -11,18 +10,13 @@ import { FestiveGift } from './FestiveGift'
 function ResultSheet({
   children,
   className,
-  active,
 }: {
   children: ReactNode
   className: string
-  active: boolean
+  active?: boolean
 }) {
-  const ref = useCinematicReveal(active)
-  return (
-    <div ref={ref} className={`modal-sheet ${className}`} style={{ transformStyle: 'preserve-3d' }}>
-      {children}
-    </div>
-  )
+  // Без GSAP blur/rotateX — на части телефонов это давало долгий кадр и падение
+  return <div className={`modal-sheet ${className} result-sheet-safe`}>{children}</div>
 }
 
 function SnowBurst() {
@@ -165,7 +159,6 @@ export function ResultModal() {
         >
           <CelebrateLottie active={showLottie && lastResult.outcome === 'hit'} />
           <ResultSheet
-            active
             className={
               isHoliday
                 ? 'guarantee-sheet'

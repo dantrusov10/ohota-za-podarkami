@@ -181,12 +181,16 @@ export function createSeedPrizes(): Prize[] {
   }))
 }
 
+let _catalog: Map<string, { name: string; hintVerse?: string }> | null = null
+
 /** Каталог намёков/имён по номеру коробки — для миграции старых save */
 export function prizeCatalogByPackaging(): Map<string, { name: string; hintVerse?: string }> {
+  if (_catalog) return _catalog
   const map = new Map<string, { name: string; hintVerse?: string }>()
   for (const p of createSeedPrizes()) {
     map.set(p.packagingId, { name: p.name, hintVerse: p.hintVerse })
   }
+  _catalog = map
   return map
 }
 

@@ -108,6 +108,121 @@ button {
   height: 210px;
 }
 
+/* CSS gift for result modal */
+.festive-gift {
+  position: relative;
+  width: 140px;
+  height: 150px;
+  margin: 8px auto 4px;
+  display: grid;
+  place-items: center;
+}
+.festive-gift.is-big {
+  width: 168px;
+  height: 176px;
+}
+.festive-gift-glow {
+  position: absolute;
+  inset: 18% 10%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 200, 87, 0.45), transparent 70%);
+  filter: blur(8px);
+  animation: festive-gift-pulse 2.4s ease-in-out infinite;
+}
+.festive-gift-box {
+  position: relative;
+  width: 78%;
+  height: 72%;
+  transform-style: preserve-3d;
+  animation: festive-gift-bob 2.8s ease-in-out infinite;
+}
+.festive-gift-body {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 68%;
+  border-radius: 10px 10px 14px 14px;
+  background: linear-gradient(145deg, #ff8a7a, #c23048 55%, #7a2040);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 14px 28px rgba(0, 0, 0, 0.4);
+}
+.festive-gift-lid {
+  position: absolute;
+  left: -4%;
+  right: -4%;
+  top: 18%;
+  height: 22%;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #ffb4a2, #e05a6a);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.12);
+  z-index: 2;
+}
+.festive-gift-ribbon-v,
+.festive-gift-ribbon-h {
+  position: absolute;
+  background: linear-gradient(180deg, #ffe9a8, #ffc857 50%, #c9922e);
+  box-shadow: inset 0 0 0 1px rgba(255, 246, 236, 0.25);
+}
+.festive-gift-ribbon-v {
+  top: 0;
+  bottom: 0;
+  left: 44%;
+  width: 12%;
+}
+.festive-gift-ribbon-h {
+  left: 0;
+  right: 0;
+  top: 42%;
+  height: 14%;
+}
+.festive-gift-bow {
+  position: absolute;
+  top: 6%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 42%;
+  height: 28%;
+  z-index: 3;
+}
+.festive-gift-bow span {
+  position: absolute;
+  top: 20%;
+  width: 48%;
+  height: 70%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ff8a9a, #c23048);
+}
+.festive-gift-bow span:first-child { left: 0; }
+.festive-gift-bow span:nth-child(2) { right: 0; }
+.festive-gift-bow i {
+  position: absolute;
+  left: 50%;
+  top: 35%;
+  width: 28%;
+  height: 40%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: #ffc857;
+  box-shadow: 0 0 0 2px rgba(255, 200, 87, 0.35);
+}
+@keyframes festive-gift-bob {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-6px) rotate(2deg); }
+}
+@keyframes festive-gift-pulse {
+  0%, 100% { opacity: 0.65; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+.result-sheet-safe {
+  animation: result-sheet-in 0.35s ease-out;
+}
+@keyframes result-sheet-in {
+  from { opacity: 0; transform: translateY(18px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 .stage-sky {
   position: absolute;
   inset: 0;
