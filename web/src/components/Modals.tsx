@@ -192,6 +192,16 @@ export function ResultModal() {
                     Коробка {prize?.packagingId ?? '—'}
                   </motion.span>
                 </div>
+                {prize?.hintVerse && (
+                  <motion.p
+                    className="gift-hint-verse"
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.45 }}
+                  >
+                    {prize.hintVerse}
+                  </motion.p>
+                )}
               </>
             ) : (
               <>

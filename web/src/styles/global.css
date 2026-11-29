@@ -1471,6 +1471,18 @@ button {
     linear-gradient(180deg, #4a2448, #1a1024);
 }
 
+.gift-hint-verse {
+  margin: 0 auto 4px;
+  max-width: 28ch;
+  text-align: center;
+  white-space: pre-line;
+  font-family: var(--font-display);
+  font-size: 18px;
+  line-height: 1.35;
+  color: #ffd7a8;
+  font-style: italic;
+}
+
 .packaging-pill {
   display: inline-flex;
   align-items: center;
