@@ -7,19 +7,12 @@ import { MINIGAME_META, type MinigameId } from '../game/minigames'
 const ALL_IDS = Object.keys(MINIGAME_META) as MinigameId[]
 
 export function MinigamesTestView() {
-  const { setView, today, completeMinigame, minigamePassed } = useGame()
+  const { setView, today, resetTodayMinigame } = useGame()
   const [active, setActive] = useState<MinigameId | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [passed, setPassed] = useState<Partial<Record<MinigameId, boolean>>>({})
-  const [readyForField, setReadyForField] = useState(false)
 
   const meta = useMemo(() => (active ? MINIGAME_META[active] : null), [active])
-
-  const goFieldUnlocked = () => {
-    if (!minigamePassed) completeMinigame()
-    window.location.hash = ''
-    setView('home')
-  }
 
   return (
     <motion.div
@@ -33,7 +26,8 @@ export function MinigamesTestView() {
           Тест мини-игр
         </h1>
         <p className="muted hero-sub">
-          Пройди игру → «На поле» — чудо дня засчитается, можно открыть клетку и увидеть стих.
+          Здесь только прогон механик. На поле чудо дня снова спросит само — засчёт из песочницы
+          больше не ставится.
         </p>
       </header>
 
@@ -49,7 +43,6 @@ export function MinigamesTestView() {
               onClick={() => {
                 setActive(id)
                 setAttempt((a) => a + 1)
-                setReadyForField(false)
               }}
             >
               <span>
@@ -73,38 +66,29 @@ export function MinigamesTestView() {
             today={today}
             onSuccess={() => {
               setPassed((p) => ({ ...p, [active]: true }))
-              setReadyForField(true)
             }}
           />
           <button
             type="button"
             className="btn btn-ghost"
             style={{ width: '100%', marginTop: 12 }}
-            onClick={() => {
-              setAttempt((a) => a + 1)
-              setReadyForField(false)
-            }}
+            onClick={() => setAttempt((a) => a + 1)}
           >
             Сбросить / заново
           </button>
         </div>
       )}
 
-      {(readyForField || minigamePassed) && (
-        <button type="button" className="btn btn-primary" onClick={goFieldUnlocked}>
-          На поле · открыть клетку со стихом
-        </button>
-      )}
-
       <button
         type="button"
-        className="btn btn-ghost"
+        className="btn btn-primary"
         onClick={() => {
+          resetTodayMinigame()
           window.location.hash = ''
           setView('home')
         }}
       >
-        ← На поле без засчёта
+        На поле (чудо дня сброшено — сыграешь там)
       </button>
     </motion.div>
   )

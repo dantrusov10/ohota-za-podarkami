@@ -173,6 +173,22 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   const canSelectCell = canShoot && minigamePassed
 
+  const openMinigame = useCallback(() => setMinigameOpen(true), [])
+  const closeMinigame = useCallback(() => setMinigameOpen(false), [])
+  const completeMinigame = useCallback(() => {
+    // Functional update — иначе в тест-режиме можно затереть свежий state
+    persistWith((prev) => {
+      const id = getMinigameIdForDate(prev, today)
+      return passMinigame(prev, today, id)
+    })
+    setMinigameOpen(false)
+    gameAudio.playHit()
+  }, [persistWith, today])
+  const resetTodayMinigame = useCallback(
+    () => persistWith((prev) => resetMinigameForDate(prev, today)),
+    [persistWith, today],
+  )
+
   const value: GameContextValue = {
     state,
     view,
@@ -206,19 +222,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
     },
     minigamePassed,
     minigameOpen,
-    openMinigame: () => setMinigameOpen(true),
-    closeMinigame: () => setMinigameOpen(false),
-    completeMinigame: () => {
-      // Functional update — иначе в тест-режиме можно затереть свежий state
-      persistWith((prev) => {
-        const id = getMinigameIdForDate(prev, today)
-        return passMinigame(prev, today, id)
-      })
-      setMinigameOpen(false)
-      gameAudio.playHit()
-    },
+    openMinigame,
+    closeMinigame,
+    completeMinigame,
     canSelectCell,
-    resetTodayMinigame: () => persistWith((prev) => resetMinigameForDate(prev, today)),
+    resetTodayMinigame,
     selected,
     clearSelected: () => setSelected(null),
     confirmShot: () => {
@@ -294,11 +302,19 @@ export function GameProvider({ children }: { children: ReactNode }) {
       persist(importState(json))
     },
     updateConfig: (patch) => {
-      const next = { ...state.config, ...patch }
-      if (next.debugDate != null && !isValidISODate(next.debugDate)) {
-        next.debugDate = null
-      }
-      persist({ ...state, config: next })
+      persistWith((prev) => {
+        const nextConfig = { ...prev.config, ...patch }
+        if (nextConfig.debugDate != null && !isValidISODate(nextConfig.debugDate)) {
+          nextConfig.debugDate = null
+        }
+        let next: GameState = { ...prev, config: nextConfig }
+        // Смена тест-даты = новый день → чудо дня снова обязательно
+        if ('debugDate' in patch) {
+          const d = nextConfig.debugDate
+          if (d) next = resetMinigameForDate(next, d)
+        }
+        return next
+      })
     },
     updatePrizeStatus: (id, status) => {
       persist({

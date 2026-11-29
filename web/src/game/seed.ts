@@ -12,140 +12,140 @@ export const BOARD_MAJOR_COUNT = 8
 
 type SeedPrize = Omit<Prize, 'id' | 'status' | 'packagingId'>
 
+/**
+ * Намёки — короткие записки от Дана, не «стихи из генератора».
+ * Без натянутой рифмы. Можно чуть неловко — так живее.
+ */
 export function createSeedPrizes(): Prize[] {
   const majors: SeedPrize[] = [
     {
       name: 'Lador — кондиционер для волос',
       tier: 'major',
       isGuarantee: false,
-      hintVerse: 'Волосам — объятье мягкое,\nчтоб ложились шёлком гладкие.',
+      hintVerse: 'Для волос, которые я люблю трогать.\nПосле душа — особенно.',
     },
     {
       name: 'Bioderma Sensibio — крем',
       tier: 'major',
       isGuarantee: false,
-      hintVerse: 'Для лица, что любит нежность,\nбаночка спокойной свежести.',
+      hintVerse: 'Твоей коже спокойствие.\nБез «антиэйдж»-криков на этикетке.',
     },
     {
       name: 'Утюжок для волос',
       tier: 'major',
       isGuarantee: false,
-      hintVerse: 'Выпрями, уложи, заплети —\nинструмент, чтоб прядям сиять в пути.',
+      hintVerse: 'Чтоб укладка занимала меньше нервов.\nИ меньше утра.',
     },
     {
       name: 'Сумка «матрёшка»',
       tier: 'major',
       isGuarantee: false,
-      hintVerse: 'Вкладыш в вкладыш, сюрприз в сюрпризе —\nносить удобно в любом капризе.',
+      hintVerse: 'Сумка, в которую помещается всё:\nи телефон, и хаос дня, и ты.',
     },
     {
       name: 'Сумка Sennai cross-body',
       tier: 'major',
       isGuarantee: false,
-      hintVerse: 'Через плечо — и руки свободны,\nгородской ритм ей особенно годный.',
+      hintVerse: 'Через плечо — руки свободны.\nГородской вариант «я занята и красива».',
     },
     {
       name: 'Сумка розовая cross-body',
       tier: 'major',
       isGuarantee: false,
-      hintVerse: 'Розовый блик на зимней дороге —\nмаленький спутник в любой прогулке.',
+      hintVerse: 'Розовая. Как ты просила.\nНоси, куда угодно.',
     },
     {
       name: 'Серьги Dewi «Ирисы»',
       tier: 'major',
       isGuarantee: false,
-      hintVerse: 'У ушка цветок зацветёт едва —\nирисы шепчут: «Ты так права».',
+      hintVerse: 'Цветок у уха.\nЧтоб даже в обычный вторник было не обычно.',
     },
     {
       name: 'Серьги KJ Kuzya с подвесками',
       tier: 'major',
       isGuarantee: false,
-      hintVerse: 'Подвески звенят едва-едва —\nукрашенье для твоего «да».',
+      hintVerse: 'Чуть звенят, если повернуть голову.\nЯ уже представляю.',
     },
   ]
 
-  /**
-   * 13 мелких наборов из корзин WB/Ozon.
-   * Некоторые — 1 шт, некоторые — склейка нескольких позиций.
-   */
   const smalls: SeedPrize[] = [
     {
       name: 'Вощина натуральная для свечей (10 листов)',
       tier: 'small',
       isGuarantee: false,
-      hintVerse: 'Пчелиный лист — и травы в нём,\nскрути огонёк своим теплом.',
+      hintVerse: 'Скрутишь сама — будет пахнуть домом.\nИ немного мёдом.',
     },
     {
       name: 'Набор для ароматических свечей',
       tier: 'small',
       isGuarantee: false,
-      hintVerse: 'Воск, формы, запах — полный набор:\nзажжёшь уют, когда за окном сугроб.',
+      hintVerse: 'Весь набор, чтобы вечером\nне смотреть в потолок, а жечь уют.',
     },
     {
       name: 'Ёлочные шары под раскраску (4 шт)',
       tier: 'small',
       isGuarantee: false,
-      hintVerse: 'Белые сферы ждут кисти твоей —\nраскрась Новый год в любимых идеях.',
+      hintVerse: 'Белые шары — холст.\nРаскрась, как захочешь. Хоть в горошек.',
     },
     {
       name: 'Ночник «Оленёнок в шаре»',
       tier: 'small',
       isGuarantee: false,
-      hintVerse: 'В шаре олень и тёплый свет —\nночник, что хранит твой зимний рассвет.',
+      hintVerse: 'Маленький свет у кровати.\nЧтоб темнота была мягче.',
     },
     {
       name: 'Снежный шар с оленем (Rokbery)',
       tier: 'small',
       isGuarantee: false,
-      hintVerse: 'Встряхни — и снег пойдёт кружить:\nмаленький мир, куда хочется жить.',
+      hintVerse: 'Встряхни — и снег.\nГлупость, но правильная.',
     },
     {
       name: 'Бальзамы для губ (BLAISINE + набор 6 шт)',
       tier: 'small',
       isGuarantee: false,
-      hintVerse: 'Зиме на губы — мягкий ответ:\nнабор улыбок на весь этот свет.',
+      hintVerse: 'Зима сушит губы.\nЯ это заметил. Вот.',
     },
     {
       name: 'Кремы для рук VOIS (3 мини)',
       tier: 'small',
       isGuarantee: false,
-      hintVerse: 'Три тюбика — три маленьких ритуала:\nладоням тепло, чтоб зима не кусала.',
+      hintVerse: 'Три маленьких тюбика в сумку.\nРукам зимой тоже нужен ритуал.',
     },
     {
       name: 'Bioderma Atoderm — крем для рук',
       tier: 'small',
       isGuarantee: false,
-      hintVerse: 'Синий тюбик — серьёзный уход:\nрукам и ногтям — спокойный год.',
+      hintVerse: 'Серьёзный крем, не «пахучка».\nДля рук, которые всё делают.',
     },
     {
       name: 'Тапочки ЧУНИ (38–39)',
       tier: 'small',
       isGuarantee: false,
-      hintVerse: 'Домашняя пара для тёплых ног —\nшагай мягко, где уютен порог.',
+      hintVerse: 'Чтобы дома не мёрзли ноги.\nПросто и по делу.',
     },
     {
       name: 'Тапочки-коровки MaxKeny (38–39)',
       tier: 'small',
       isGuarantee: false,
-      hintVerse: 'Му-уют на ногах: пятнышки, плюш —\nсмешной подарок, домашний душ.',
+      hintVerse: 'Да, это коровки.\nПотому что можно.',
     },
     {
       name: 'Шарф TVOE',
       tier: 'small',
       isGuarantee: false,
-      hintVerse: 'Обмотай шею тёплым витком —\nшарф станет щитом от зимних ветров.',
+      hintVerse: 'Чтоб шея не ловила сквозняк.\nИ чтобы было чем укутаться в лифте.',
     },
     {
       name: 'Носки (5 пар цветов + 2 пушистые с мордочками)',
       tier: 'small',
       isGuarantee: false,
-      hintVerse: 'Стопка носков — и милые морды:\nногам тепло, а настроению — аккорды.',
+      hintVerse: 'Стопка носков. Часть — с мордами.\nВыбирай настроение по утрам.',
     },
     {
       name: 'Крабики и заколки (3 крупных + набор 5 шт)',
       tier: 'small',
       isGuarantee: false,
-      hintVerse: 'Собери пряди — блеск или мат:\nкрабы помогут держать свой формат.',
+      hintVerse: 'Собрать волосы за три секунды.\nБольшие и маленькие — на выбор.',
     },
   ]
 
@@ -155,14 +155,14 @@ export function createSeedPrizes(): Prize[] {
       tier: 'guarantee',
       isGuarantee: true,
       guaranteeDate: NY_DATE,
-      hintVerse: 'Новый год пахнет свежим зерном —\nмашина сварит утро с теплом.',
+      hintVerse: 'С Новым годом.\nТеперь утро начинается правильно.',
     },
     {
       name: 'Ноутбук Lunnen Ground 16',
       tier: 'guarantee',
       isGuarantee: true,
       guaranteeDate: BD_DATE,
-      hintVerse: 'В день рождения — окно в экране:\nидеи, фильмы, планы в кармане.',
+      hintVerse: 'С днём рождения.\nНовое окно — для всего, что ты захочешь.',
     },
   ]
 
@@ -199,7 +199,7 @@ export function hintVerseForPackaging(packagingId: string | null | undefined): s
   return prizeCatalogByPackaging().get(packagingId)?.hintVerse ?? null
 }
 
-/** Подтянуть имена и стихи в уже сохранённую игру */
+/** Подтянуть имена и намёки в уже сохранённую игру (всегда перезаписываем текст) */
 export function mergePrizeCatalog(prizes: Prize[]): Prize[] {
   const cat = prizeCatalogByPackaging()
   return prizes.map((p) => {
@@ -208,7 +208,7 @@ export function mergePrizeCatalog(prizes: Prize[]): Prize[] {
     return {
       ...p,
       name: fresh.name || p.name,
-      hintVerse: fresh.hintVerse ?? p.hintVerse,
+      hintVerse: fresh.hintVerse,
     }
   })
 }

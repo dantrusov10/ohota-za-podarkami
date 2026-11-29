@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { Board } from '../components/Board'
 import { Garland } from '../components/Garland'
 import { useGame } from '../game/GameContext'
@@ -77,6 +77,14 @@ export function HomeView() {
     }
   }
 
+  // Каждый день сначала чудо — открываем шит сами, не ждём тапа по клетке
+  useEffect(() => {
+    if (!state.config.setupComplete) return
+    if (before || after) return
+    if (!canShoot || minigamePassed) return
+    openMinigame()
+  }, [today, canShoot, minigamePassed, before, after, state.config.setupComplete, openMinigame])
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 14 }}
@@ -124,8 +132,15 @@ export function HomeView() {
             onClick={openMinigame}
             disabled={minigamePassed}
           >
-            {minigamePassed ? `Чудо дня ✓ · ${mgMeta.title}` : `▶ Чудо дня · ${mgMeta.title}`}
+            {minigamePassed
+              ? `Чудо дня ✓ · ${mgMeta.title}`
+              : `▶ Сначала чудо дня · ${mgMeta.title}`}
           </button>
+        )}
+        {!minigamePassed && !before && !after && canShoot && (
+          <p className="muted hero-sub" style={{ marginTop: 8, textAlign: 'center' }}>
+            Поле откроется после мини-игры
+          </p>
         )}
         <div className="stats-row">
           <div className="stat">

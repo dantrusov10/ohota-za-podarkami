@@ -194,14 +194,15 @@ export function ResultModal() {
                   </motion.span>
                 </div>
                 {lastResult.outcome === 'hit' && verse && (
-                  <motion.p
-                    className="gift-hint-verse"
+                  <motion.div
+                    className="gift-hint-block"
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.45 }}
                   >
-                    {verse}
-                  </motion.p>
+                    <p className="gift-hint-label">Записка к коробке</p>
+                    <p className="gift-hint-verse">{verse}</p>
+                  </motion.div>
                 )}
               </>
             ) : (

@@ -2,6 +2,9 @@ import { createInitialState } from '../game/logic'
 import { mergePrizeCatalog } from '../game/seed'
 import { STORAGE_KEY, type GameState } from '../game/types'
 
+/** Разовая чистка: песочница раньше засчитывала чудо дня и поле открывалось без игры */
+const MINIGAME_GATE_FIX_KEY = 'ohota-minigame-gate-v3'
+
 export function loadState(): GameState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -9,6 +12,10 @@ export function loadState(): GameState {
     const parsed = JSON.parse(raw) as GameState
     if (!parsed?.version || !parsed.cells?.length) return createInitialState()
     if (!parsed.minigamePassed) parsed.minigamePassed = {}
+    if (!localStorage.getItem(MINIGAME_GATE_FIX_KEY)) {
+      parsed.minigamePassed = {}
+      localStorage.setItem(MINIGAME_GATE_FIX_KEY, '1')
+    }
     parsed.prizes = mergePrizeCatalog(parsed.prizes ?? [])
     return parsed
   } catch {
