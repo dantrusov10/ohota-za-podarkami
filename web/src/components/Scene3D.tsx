@@ -78,60 +78,149 @@ function SpinningSnowflake({
 }
 
 function FallingSnow({ count }: { count: number }) {
-  const points = useMemo(() => {
-    const n = count
-    const positions = new Float32Array(n * 3)
-    const speeds = new Float32Array(n)
-    const sizes = new Float32Array(n)
-    for (let i = 0; i < n; i++) {
+  const speeds = useMemo(() => {
+    const s = new Float32Array(count)
+    for (let i = 0; i < count; i++) s[i] = 0.4 + Math.random() * 0.9
+    return s
+  }, [count])
+
+  const geo = useMemo(() => {
+    const positions = new Float32Array(count * 3)
+    for (let i = 0; i < count; i++) {
       positions[i * 3] = (Math.random() - 0.5) * 11
       positions[i * 3 + 1] = Math.random() * 5.5
       positions[i * 3 + 2] = (Math.random() - 0.5) * 6
-      speeds[i] = 0.4 + Math.random() * 0.9
-      sizes[i] = 0.03 + Math.random() * 0.05
     }
-    return { positions, speeds, sizes, n }
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+    return g
   }, [count])
-  const ref = useRef<THREE.Points>(null)
-  const matRef = useRef<THREE.PointsMaterial>(null)
+
+  const mat = useMemo(
+    () =>
+      new THREE.PointsMaterial({
+        size: 0.055,
+        color: '#fff6ec',
+        transparent: true,
+        opacity: 0.82,
+        depthWrite: false,
+        sizeAttenuation: true,
+      }),
+    [],
+  )
 
   useFrame((_, dt) => {
-    const geo = ref.current?.geometry
-    if (!geo) return
+    const attr = geo.getAttribute('position') as THREE.BufferAttribute
+    if (!attr) return
     const burst = stageDirector.snowIntensity()
     const mul = 1 + burst * 2.8
-    if (matRef.current) {
-      matRef.current.size = 0.055 + burst * 0.08
-      matRef.current.opacity = 0.72 + burst * 0.28
-    }
-    const pos = geo.attributes.position as THREE.BufferAttribute
-    for (let i = 0; i < points.n; i++) {
-      let y = pos.getY(i) - points.speeds[i] * dt * mul
+    mat.size = 0.055 + burst * 0.08
+    mat.opacity = 0.72 + burst * 0.28
+    for (let i = 0; i < count; i++) {
+      let y = attr.getY(i) - speeds[i] * dt * mul
       if (y < -0.8) {
         y = 4.5
-        pos.setX(i, (Math.random() - 0.5) * 11)
+        attr.setX(i, (Math.random() - 0.5) * 11)
       }
-      pos.setY(i, y)
-      pos.setX(i, pos.getX(i) + Math.sin(y + i) * dt * (0.14 + burst * 0.35))
+      attr.setY(i, y)
+      attr.setX(i, attr.getX(i) + Math.sin(y + i) * dt * (0.14 + burst * 0.35))
     }
-    pos.needsUpdate = true
+    attr.needsUpdate = true
+  })
+
+  return <points geometry={geo} material={mat} />
+}
+
+/** Дед Мороз на санях с оленями — редкий пролёт по небу */
+function SantaFlyby() {
+  const ref = useRef<Group>(null)
+  const nextAt = useRef(8 + Math.random() * 10)
+  const flying = useRef(false)
+  const t0 = useRef(0)
+
+  useFrame(({ clock }, dt) => {
+    if (!ref.current) return
+    const t = clock.elapsedTime
+    if (!flying.current) {
+      ref.current.visible = false
+      if (t >= nextAt.current) {
+        flying.current = true
+        t0.current = t
+        ref.current.visible = true
+        ref.current.position.set(-7.5, 2.35 + Math.random() * 0.35, -1.1)
+        ref.current.rotation.set(0.08, Math.PI / 2, 0.05)
+      }
+      return
+    }
+    const u = (t - t0.current) / 11
+    if (u >= 1) {
+      flying.current = false
+      nextAt.current = t + 16 + Math.random() * 18
+      ref.current.visible = false
+      return
+    }
+    const x = -7.5 + u * 15.5
+    const y = 2.4 + Math.sin(u * Math.PI) * 0.45 + Math.sin(t * 2.2) * 0.04
+    const z = -1.15 + Math.sin(u * Math.PI * 2) * 0.15
+    ref.current.position.set(x, y, z)
+    ref.current.rotation.z = 0.04 + Math.sin(t * 3) * 0.03
+    ref.current.rotation.x = 0.06 + Math.sin(t * 2.4) * 0.02
+    // лёгкий след «ускорения»
+    void dt
   })
 
   return (
-    <points ref={ref}>
-      <bufferGeometry>
-        <bufferAttribute attach="attributes-position" args={[points.positions, 3]} />
-      </bufferGeometry>
-      <pointsMaterial
-        ref={matRef}
-        size={0.055}
-        color="#fff6ec"
-        transparent
-        opacity={0.82}
-        depthWrite={false}
-        sizeAttenuation
-      />
-    </points>
+    <group ref={ref} visible={false}>
+      {/* упряжка */}
+      <Model path="reindeer.glb" scale={0.26} position={[-1.35, 0.02, 0.08]} rotation={[0, Math.PI / 2, 0]} />
+      <Model path="reindeer.glb" scale={0.26} position={[-0.85, 0.02, -0.08]} rotation={[0, Math.PI / 2, 0]} />
+      <Model path="reindeer.glb" scale={0.24} position={[-0.4, 0.02, 0.05]} rotation={[0, Math.PI / 2, 0]} />
+      {/* сани */}
+      <mesh position={[0.35, 0.02, 0]} castShadow={false}>
+        <boxGeometry args={[0.9, 0.22, 0.48]} />
+        <meshStandardMaterial color="#b01e2f" roughness={0.45} metalness={0.15} />
+      </mesh>
+      <mesh position={[0.35, -0.12, 0.2]} rotation={[0, 0, 0.15]}>
+        <boxGeometry args={[0.95, 0.05, 0.06]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.35} metalness={0.4} />
+      </mesh>
+      <mesh position={[0.35, -0.12, -0.2]} rotation={[0, 0, 0.15]}>
+        <boxGeometry args={[0.95, 0.05, 0.06]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.35} metalness={0.4} />
+      </mesh>
+      <mesh position={[0.7, 0.18, 0]}>
+        <boxGeometry args={[0.12, 0.35, 0.42]} />
+        <meshStandardMaterial color="#8b1522" roughness={0.5} />
+      </mesh>
+      {/* мешок подарков */}
+      <mesh position={[0.55, 0.28, 0]}>
+        <sphereGeometry args={[0.2, 12, 12]} />
+        <meshStandardMaterial color="#1f6b3a" roughness={0.7} />
+      </mesh>
+      {/* Дед Мороз — низкополигональный «леденец» */}
+      <group position={[0.15, 0.28, 0]}>
+        <mesh position={[0, 0.12, 0]}>
+          <sphereGeometry args={[0.11, 12, 12]} />
+          <meshStandardMaterial color="#f2d2b6" roughness={0.6} />
+        </mesh>
+        <mesh position={[0, -0.02, 0]}>
+          <sphereGeometry args={[0.16, 12, 12]} />
+          <meshStandardMaterial color="#c41e3a" roughness={0.55} />
+        </mesh>
+        <mesh position={[0, 0.22, 0]} rotation={[0.2, 0, 0]}>
+          <coneGeometry args={[0.12, 0.22, 10]} />
+          <meshStandardMaterial color="#c41e3a" roughness={0.55} />
+        </mesh>
+        <mesh position={[0, 0.34, 0]}>
+          <sphereGeometry args={[0.035, 8, 8]} />
+          <meshStandardMaterial color="#fff6ec" roughness={0.8} />
+        </mesh>
+        <mesh position={[0, 0.02, 0.12]}>
+          <boxGeometry args={[0.18, 0.06, 0.04]} />
+          <meshStandardMaterial color="#fff6ec" roughness={0.8} />
+        </mesh>
+      </group>
+    </group>
   )
 }
 
@@ -397,7 +486,8 @@ function SceneContent({ lite }: { lite: boolean }) {
         </>
       )}
 
-      <FallingSnow count={lite ? 90 : 160} />
+      <FallingSnow count={lite ? 70 : 140} />
+      <SantaFlyby />
       {!lite && (
         <ContactShadows position={[0, -0.715, 0]} opacity={0.35} scale={9} blur={2.2} far={3} color="#1a1024" />
       )}
@@ -421,18 +511,27 @@ export function Scene3D() {
   return (
     <div className="scene3d-layer" aria-hidden>
       <Canvas
-        dpr={lite ? [1, 1] : [1, 1.5]}
+        dpr={lite ? 1 : [1, 1.5]}
         camera={{ position: [0, 2.35, 6.35], fov: 40, near: 0.1, far: 50 }}
         gl={{
           alpha: true,
           antialias: !lite,
           premultipliedAlpha: false,
-          powerPreference: lite ? 'low-power' : 'high-performance',
+          powerPreference: 'default',
+          failIfMajorPerformanceCaveat: false,
         }}
         onCreated={({ gl }) => {
           gl.setClearColor(0x000000, 0)
+          gl.domElement.style.pointerEvents = 'none'
         }}
-        style={{ width: '100%', height: '100%', background: 'transparent', pointerEvents: 'none' }}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          width: '100%',
+          height: '100%',
+          background: 'transparent',
+          pointerEvents: 'none',
+        }}
       >
         <Suspense fallback={null}>
           <SceneContent lite={lite} />

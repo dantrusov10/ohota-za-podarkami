@@ -93,9 +93,11 @@ button {
   inset: 0;
   z-index: 2;
   pointer-events: none;
+  width: 100%;
+  height: 100%;
   /* Soft fade only at very top so sky art remains; models live around the field */
-  mask-image: linear-gradient(180deg, transparent 0%, #000 12%, #000 100%);
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 12%, #000 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 8%, #000 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 8%, #000 100%);
 }
 
 .gift3d-stage {
@@ -558,8 +560,9 @@ button {
 
 .stage-lite .scene3d-layer {
   opacity: 1;
-  mask-image: linear-gradient(180deg, transparent 0%, #000 8%, #000 100%);
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 8%, #000 100%);
+  /* На телефоне почти без маски — иначе сцена «пропадает» */
+  mask-image: none;
+  -webkit-mask-image: none;
 }
 
 .orb {
