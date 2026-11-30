@@ -67,7 +67,7 @@ function startTumble(b: HeroBody, awayAngle: number) {
   if (b.mode === 'tumble' && b.tumble < 0.45) return
   b.mode = 'tumble'
   b.tumble = 0
-  b.tumbleDur = 1.05 + Math.random() * 0.35
+  b.tumbleDur = 1.25 + Math.random() * 0.4
   b.dir = awayAngle
 }
 
@@ -141,8 +141,8 @@ export function resolveHeroPhysics(dt: number) {
       b.headYaw = Math.sin(u * 41) * 0.4
       b.headRoll = Math.sin(u * 63) * 0.22
       b.bob = 0
-      b.x += Math.sin(b.dir) * 1.1 * dt
-      b.z += Math.cos(b.dir) * 1.1 * dt
+      b.x += Math.sin(b.dir) * 0.55 * dt
+      b.z += Math.cos(b.dir) * 0.55 * dt
     } else if (u < 0.62) {
       // Падение на снег: корпус ложится, центр поднимаем — не проваливаемся
       const p = (u - 0.28) / 0.34
@@ -152,8 +152,8 @@ export function resolveHeroPhysics(dt: number) {
       b.headYaw = Math.sin(u * 22) * 0.35
       b.headRoll = Math.sin(u * 26) * 0.2
       b.bob = Math.sin(Math.min(b.bodyPitch, Math.PI / 2)) * FALL_LIFT
-      b.x += Math.sin(b.dir) * 0.35 * dt
-      b.z += Math.cos(b.dir) * 0.35 * dt
+      b.x += Math.sin(b.dir) * 0.18 * dt
+      b.z += Math.cos(b.dir) * 0.18 * dt
     } else if (u < 0.82) {
       // Лежит на снегу, головой трясёт
       b.bodyPitch = 1.4

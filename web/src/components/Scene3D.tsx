@@ -172,10 +172,10 @@ function SantaFlyby() {
         t0.current = t
         duration.current = 9 + Math.random() * 2
         ref.current.visible = true
-        // дальше от камеры и выше — весь экипаж влезает в кадр
-        ref.current.position.set(-4.8, 2.15, -1.35)
-        ref.current.rotation.set(0.06, Math.PI / 2, 0.02)
-        ref.current.scale.setScalar(0.52)
+        // ниже и чуть дальше — весь экипаж в кадре над диорамой
+        ref.current.position.set(-4.6, 1.05, -1.05)
+        ref.current.rotation.set(0.05, Math.PI / 2, 0.02)
+        ref.current.scale.setScalar(0.48)
       }
       return
     }
@@ -186,9 +186,9 @@ function SantaFlyby() {
       ref.current.visible = false
       return
     }
-    const x = -4.8 + u * 9.6
-    const y = 2.2 + Math.sin(u * Math.PI) * 0.35 + Math.sin(t * 2.1) * 0.03
-    const z = -1.35 + Math.sin(u * Math.PI) * 0.2
+    const x = -4.6 + u * 9.2
+    const y = 1.1 + Math.sin(u * Math.PI) * 0.28 + Math.sin(t * 2.1) * 0.025
+    const z = -1.05 + Math.sin(u * Math.PI) * 0.15
     ref.current.position.set(x, y, z)
     ref.current.rotation.z = 0.03 + Math.sin(t * 2.8) * 0.025
     ref.current.rotation.x = 0.05 + Math.sin(t * 2) * 0.02
@@ -289,8 +289,8 @@ function GiftIdle({ children, phase = 0 }: { children: ReactNode; phase?: number
 }
 
 /**
- * Корень: позиция+yaw. Корпус: падение на снег.
- * Снеговик: голова отдельным мешем (тряска). Олень: Kenney GLB.
+ * Корень: позиция+yaw. Корпус: падение.
+ * Снеговик: голова отдельно. Олень: Kenney GLB (верх) + ноги отдельно.
  */
 function HeroActor({
   hero,
@@ -298,8 +298,8 @@ function HeroActor({
   startZ,
   y = -0.72,
   gait = 1,
-  runSpeed = 2.6,
-  walkSpeed = 0.85,
+  runSpeed = 1.35,
+  walkSpeed = 0.38,
 }: {
   hero: StageHeroInstance
   startX: number
@@ -312,13 +312,17 @@ function HeroActor({
   const root = useRef<Group>(null)
   const bodyGrp = useRef<Group>(null)
   const headGrp = useRef<Group>(null)
+  const legsRef = useRef<Group>(null)
   const body = useRef(ensureHeroBody(hero.id, startX, startZ))
   const seekId = useRef(0)
   const lastSeek = useRef<StageSeek | null>(null)
   const wanderUntil = useRef(0)
+  const walkPhase = useRef(Math.random() * Math.PI * 2)
+  const targetDir = useRef(body.current.dir)
 
   useEffect(() => {
     body.current = ensureHeroBody(hero.id, startX, startZ)
+    targetDir.current = body.current.dir
     return stageDirector.subscribe(() => {
       const s = stageDirector.seek
       if (s && s.id !== seekId.current) {
@@ -334,6 +338,7 @@ function HeroActor({
     const t = clock.elapsedTime
     const b = body.current
     let moving = false
+    const dampDt = Math.min(dt, 0.05)
 
     if (b.mode === 'tumble') {
       // физика в resolveHeroPhysics
@@ -343,51 +348,62 @@ function HeroActor({
       const dx = tx - b.x
       const dz = tz - b.z
       const dist = Math.hypot(dx, dz)
-      if (dist < 0.1) {
+      if (dist < 0.12) {
         b.x = tx
         b.z = tz
         b.mode = 'wander'
-        b.dir = Math.atan2(dx, dz) + (Math.random() > 0.5 ? 1 : -1) * (0.7 + Math.random())
-        wanderUntil.current = t + 2 + Math.random() * 2.5
+        targetDir.current = Math.atan2(dx, dz) + (Math.random() > 0.5 ? 1 : -1) * (0.5 + Math.random() * 0.6)
+        wanderUntil.current = t + 2.8 + Math.random() * 3
       } else {
-        const step = Math.min(dist, runSpeed * dt)
-        b.x += (dx / dist) * step
-        b.z += (dz / dist) * step
-        b.dir = Math.atan2(dx, dz)
+        targetDir.current = Math.atan2(dx, dz)
+        b.dir = THREE.MathUtils.damp(b.dir, targetDir.current, 3.2, dampDt)
+        const step = Math.min(dist, runSpeed * dampDt)
+        b.x += Math.sin(b.dir) * step
+        b.z += Math.cos(b.dir) * step
         moving = true
       }
     } else {
       if (t > wanderUntil.current) {
-        b.dir += (Math.random() - 0.5) * 1.1
-        wanderUntil.current = t + 1.6 + Math.random() * 2.4
+        targetDir.current += (Math.random() - 0.5) * 0.7
+        wanderUntil.current = t + 2.8 + Math.random() * 3.5
       }
-      b.x += Math.sin(b.dir) * walkSpeed * dt
-      b.z += Math.cos(b.dir) * walkSpeed * dt
+      b.dir = THREE.MathUtils.damp(b.dir, targetDir.current, 2.4, dampDt)
+      b.x += Math.sin(b.dir) * walkSpeed * dampDt
+      b.z += Math.cos(b.dir) * walkSpeed * dampDt
       moving = true
     }
 
+    const pace = b.mode === 'seek' ? 6.5 : 4.2
     const runBob =
       b.mode === 'tumble'
         ? b.bob
-        : b.mode === 'seek'
-          ? Math.abs(Math.sin(t * 13 * gait)) * 0.04
-          : moving
-            ? Math.abs(Math.sin(t * 7.2 * gait)) * 0.028
-            : 0
-    b.yaw = THREE.MathUtils.damp(b.yaw, b.dir, b.mode === 'tumble' ? 2 : 7, dt)
+        : moving
+          ? Math.abs(Math.sin(t * pace * gait)) * (b.mode === 'seek' ? 0.022 : 0.014)
+          : 0
+    b.yaw = THREE.MathUtils.damp(b.yaw, b.dir, b.mode === 'tumble' ? 1.6 : 3.2, dampDt)
     if (b.mode !== 'tumble') b.bob = runBob
+
+    if (moving && b.mode !== 'tumble') {
+      walkPhase.current += dampDt * pace * gait
+    }
 
     root.current.position.set(b.x, y + b.bob, b.z)
     root.current.rotation.set(0, b.yaw, 0)
 
-    const walkLean = moving && b.mode !== 'tumble' ? Math.sin(t * 7.2 * gait) * 0.025 : 0
-    // Олень — цельный GLB: лёгкий кивок корпуса вместо отдельной головы
-    const deerNod =
-      hero.kind === 'reindeer' && b.mode === 'tumble' ? b.headPitch * 0.35 : 0
-    bodyGrp.current.rotation.set(b.bodyPitch + walkLean + deerNod, 0, b.bodyRoll)
+    const walkLean = moving && b.mode !== 'tumble' ? Math.sin(t * pace * gait) * 0.015 : 0
+    bodyGrp.current.rotation.set(b.bodyPitch + walkLean, 0, b.bodyRoll)
 
     if (headGrp.current) {
       headGrp.current.rotation.set(b.headPitch, b.headYaw, b.headRoll)
+    }
+
+    if (legsRef.current && hero.kind === 'reindeer') {
+      const amp = moving && b.mode !== 'tumble' ? (b.mode === 'seek' ? 0.55 : 0.4) : 0
+      const ph = walkPhase.current
+      legsRef.current.children.forEach((leg, i) => {
+        const swing = Math.sin(ph + (i % 2 === 0 ? 0 : Math.PI) + (i < 2 ? 0.12 : -0.12)) * amp
+        leg.rotation.x = swing
+      })
     }
   })
 
@@ -397,17 +413,18 @@ function HeroActor({
         {hero.kind === 'snowman' ? (
           <SnowmanRig headRef={headGrp} />
         ) : (
-          <Model path="reindeer.glb" scale={0.4} />
+          <ReindeerRig headRef={headGrp} legsRef={legsRef} />
         )}
       </group>
     </group>
   )
 }
 
-/** Снеговик: низ/середина отдельно от головы+шляпы — трясётся только голова */
+/** Снеговик: две палки-руки + голова отдельно */
 function SnowmanRig({ headRef }: { headRef: RefObject<Group | null> }) {
   const snow = '#f2f6fb'
   const coal = '#1a1520'
+  const stick = '#5c3a1e'
   const scarf = '#c41e3a'
   const carrot = '#e8792f'
   return (
@@ -420,10 +437,40 @@ function SnowmanRig({ headRef }: { headRef: RefObject<Group | null> }) {
         <sphereGeometry args={[0.24, 14, 14]} />
         <meshStandardMaterial color={snow} roughness={0.85} />
       </mesh>
-      <mesh position={[0, 0.62, 0.22]} rotation={[0.2, 0, 0]}>
-        <torusGeometry args={[0.18, 0.045, 8, 16]} />
+      {/* шарф — короткий виток, не «полукруг-руки» */}
+      <mesh position={[0.14, 0.58, 0.1]} rotation={[0.3, 0.4, 0.5]}>
+        <boxGeometry args={[0.08, 0.28, 0.05]} />
         <meshStandardMaterial color={scarf} roughness={0.7} />
       </mesh>
+      {/* две отдельные руки */}
+      <group position={[0.3, 0.62, 0]} rotation={[0, 0, -0.85]}>
+        <mesh position={[0, -0.18, 0]}>
+          <cylinderGeometry args={[0.025, 0.03, 0.38, 6]} />
+          <meshStandardMaterial color={stick} roughness={0.85} />
+        </mesh>
+        <mesh position={[0.04, -0.38, 0]} rotation={[0, 0, 0.6]}>
+          <cylinderGeometry args={[0.015, 0.018, 0.1, 5]} />
+          <meshStandardMaterial color={stick} roughness={0.85} />
+        </mesh>
+        <mesh position={[-0.04, -0.38, 0]} rotation={[0, 0, -0.5]}>
+          <cylinderGeometry args={[0.015, 0.018, 0.1, 5]} />
+          <meshStandardMaterial color={stick} roughness={0.85} />
+        </mesh>
+      </group>
+      <group position={[-0.3, 0.62, 0]} rotation={[0, 0, 0.85]}>
+        <mesh position={[0, -0.18, 0]}>
+          <cylinderGeometry args={[0.025, 0.03, 0.38, 6]} />
+          <meshStandardMaterial color={stick} roughness={0.85} />
+        </mesh>
+        <mesh position={[0.04, -0.38, 0]} rotation={[0, 0, 0.5]}>
+          <cylinderGeometry args={[0.015, 0.018, 0.1, 5]} />
+          <meshStandardMaterial color={stick} roughness={0.85} />
+        </mesh>
+        <mesh position={[-0.04, -0.38, 0]} rotation={[0, 0, -0.6]}>
+          <cylinderGeometry args={[0.015, 0.018, 0.1, 5]} />
+          <meshStandardMaterial color={stick} roughness={0.85} />
+        </mesh>
+      </group>
       <group ref={headRef} position={[0, 0.92, 0]}>
         <mesh>
           <sphereGeometry args={[0.18, 14, 14]} />
@@ -454,6 +501,84 @@ function SnowmanRig({ headRef }: { headRef: RefObject<Group | null> }) {
   )
 }
 
+/** Kenney-олень: корпус GLB обрезан снизу, ноги анимируются, голова кивает */
+function ReindeerRig({
+  headRef,
+  legsRef,
+}: {
+  headRef: RefObject<Group | null>
+  legsRef: RefObject<Group | null>
+}) {
+  const { scene } = useGLTF(base + 'reindeer.glb')
+  const { gl } = useThree()
+  const clipLocal = useMemo(() => new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.28), [])
+  const clipWorld = useMemo(() => new THREE.Plane(), [])
+  const bodyRef = useRef<Group>(null)
+
+  useLayoutEffect(() => {
+    gl.localClippingEnabled = true
+  }, [gl])
+
+  const cloned = useMemo(() => {
+    const c = scene.clone(true)
+    c.traverse((obj) => {
+      const mesh = obj as THREE.Mesh
+      if (!mesh.isMesh || !mesh.material) return
+      const src = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+      const next = src.map((m) => {
+        const mat = (m as THREE.MeshStandardMaterial).clone()
+        if (mat.map) mat.map.colorSpace = THREE.SRGBColorSpace
+        mat.clippingPlanes = [clipWorld]
+        mat.clipShadows = true
+        mat.needsUpdate = true
+        return mat
+      })
+      mesh.material = next.length === 1 ? next[0] : next
+    })
+    return c
+  }, [scene, clipWorld])
+
+  useFrame(() => {
+    if (!bodyRef.current) return
+    clipWorld.copy(clipLocal).applyMatrix4(bodyRef.current.matrixWorld)
+  })
+
+  const fur = '#6b4228'
+  const hoof = '#2a1810'
+  const neckY = 0.4
+
+  return (
+    <group>
+      <group ref={headRef} position={[0, neckY, 0.05]}>
+        <group ref={bodyRef} position={[0, -neckY, -0.05]} scale={0.4}>
+          <primitive object={cloned} />
+        </group>
+      </group>
+      <group ref={legsRef} scale={0.4}>
+        {(
+          [
+            [0.14, 0.3, 0.2],
+            [-0.14, 0.3, 0.2],
+            [0.13, 0.3, -0.22],
+            [-0.13, 0.3, -0.22],
+          ] as const
+        ).map((p, i) => (
+          <group key={i} position={p}>
+            <mesh position={[0, -0.18, 0]}>
+              <capsuleGeometry args={[0.04, 0.26, 3, 6]} />
+              <meshStandardMaterial color={fur} roughness={0.75} />
+            </mesh>
+            <mesh position={[0, -0.36, 0.02]}>
+              <boxGeometry args={[0.07, 0.05, 0.1]} />
+              <meshStandardMaterial color={hoof} roughness={0.9} />
+            </mesh>
+          </group>
+        ))}
+      </group>
+    </group>
+  )
+}
+
 function PhysicsStepper() {
   // Без priority: любой priority>0 в R3F отключает автоматический gl.render
   useFrame((_, dt) => {
@@ -474,9 +599,9 @@ function HeroesLayer() {
           hero={h}
           startX={-1.1 + (i % 4) * 0.65}
           startZ={0.55 - Math.floor(i / 4) * 0.5}
-          gait={0.9 + (i % 3) * 0.12}
-          runSpeed={2.4 + (i % 4) * 0.2}
-          walkSpeed={0.7 + (i % 3) * 0.15}
+          gait={0.85 + (i % 3) * 0.08}
+          runSpeed={1.15 + (i % 4) * 0.12}
+          walkSpeed={0.32 + (i % 3) * 0.06}
         />
       ))}
       <PhysicsStepper />
@@ -634,6 +759,7 @@ export function Scene3D() {
         onCreated={({ gl, camera }) => {
           gl.domElement.style.pointerEvents = 'none'
           gl.setClearColor(0x000000, 0)
+          gl.localClippingEnabled = true
           camera.position.set(0, 2.25, 6.2)
           camera.lookAt(0, 0.15, 0)
           camera.updateMatrixWorld()
