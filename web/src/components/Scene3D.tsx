@@ -13,7 +13,7 @@ import { useGLTF } from '@react-three/drei'
 import type { Group } from 'three'
 import * as THREE from 'three'
 import { isLiteVisuals } from '../lib/device'
-import { ensureHeroBody, resolveHeroPhysics } from '../lib/heroSim'
+import { clampHeroPos, ensureHeroBody, resolveHeroPhysics } from '../lib/heroSim'
 import {
   stageDirector,
   type StageHeroInstance,
@@ -314,8 +314,11 @@ function HeroActor({
     const dampDt = Math.min(dt, 0.05)
 
     if (b.mode === 'seek' && lastSeek.current) {
-      const tx = lastSeek.current.x + (hero.id % 5) * 0.14 - 0.28
-      const tz = lastSeek.current.z + (hero.id % 3) * 0.14 - 0.14
+      const rawTx = lastSeek.current.x + (hero.id % 5) * 0.14 - 0.28
+      const rawTz = lastSeek.current.z + (hero.id % 3) * 0.14 - 0.14
+      const clampedT = clampHeroPos(rawTx, rawTz)
+      const tx = clampedT.x
+      const tz = clampedT.z
       const dx = tx - b.x
       const dz = tz - b.z
       const dist = Math.hypot(dx, dz)
@@ -344,6 +347,10 @@ function HeroActor({
       b.z += Math.cos(b.dir) * walkSpeed * dampDt
       moving = true
     }
+
+    const clamped = clampHeroPos(b.x, b.z)
+    b.x = clamped.x
+    b.z = clamped.z
 
     const pace = b.mode === 'seek' ? 5.2 : 3.4
     b.bob = moving ? Math.abs(Math.sin(t * pace * gait)) * (b.mode === 'seek' ? 0.018 : 0.01) : 0

@@ -30,12 +30,11 @@ export const PLAYLIST = [
   'audio/playlist/16-midnight-clear.mp3',
   'audio/playlist/17-first-noel.mp3',
   'audio/playlist/18-silent-night-cathedral.mp3',
-  'audio/playlist/19-festive-bed.mp3',
-  'audio/playlist/20-warm-bed.mp3',
 ] as const
 
-const FALLBACK_MUSIC = ['audio/music-box.wav', 'audio/music.wav', 'audio/ambient.wav'] as const
-const MUSIC_VOL = 0.42
+/** Fallback тоже колядка, не AI-bed */
+const FALLBACK_MUSIC = ['audio/playlist/01-jingle-bells.mp3'] as const
+const MUSIC_VOL = 0.48
 const LOAD_TIMEOUT_MS = 12000
 
 export function playlistIndexForContestDay(dayIndex0: number): number {
@@ -347,28 +346,27 @@ class GameAudio {
 
   private duckResume = false
 
-  /** Полностью глушит/ставит на паузу фон (ритм, демо) */
+  /** Полностью глушит/ставит на паузу ВСЕ фоновые треки (ритм, демо колокольчиков) */
   duckMusic(on: boolean) {
     this.ducked = on
-    const m = this.currentHowl()
-    if (!m) return
     if (on) {
-      this.duckResume = m.playing()
-      try {
-        m.volume(0)
-        if (m.playing()) m.pause()
-      } catch {
-        /* ignore */
+      this.duckResume = false
+      const pauseOne = (m: Howl | null) => {
+        if (!m) return
+        if (m.playing()) this.duckResume = true
+        try {
+          m.volume(0)
+          if (m.playing()) m.pause()
+        } catch {
+          /* ignore */
+        }
       }
+      pauseOne(this.bed)
+      this.cache.forEach((h) => pauseOne(h))
       return
     }
     if (this.duckResume && this.enabled && this.unlocked) {
-      try {
-        if (!m.playing()) m.play()
-        this.applyVol(m, this.targetVol, 450)
-      } catch {
-        /* ignore */
-      }
+      this.startAmbient()
     }
     this.duckResume = false
   }
@@ -409,6 +407,7 @@ class GameAudio {
   startAmbient() {
     if (!this.enabled) return
     this.ensureMusic()
+    if (this.ducked) return
 
     if (this.usingFallback) {
       const m = this.bed
@@ -427,6 +426,7 @@ class GameAudio {
     })
 
     const kick = () => {
+      if (this.ducked) return
       if (!m.playing()) {
         m.volume(0)
         m.play()

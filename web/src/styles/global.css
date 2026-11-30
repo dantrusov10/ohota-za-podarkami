@@ -2940,9 +2940,152 @@ html.is-lite .minigame-sheet {
 .mg-wreath-bow {
   position: absolute;
   left: 50%;
-  bottom: -6px;
+  bottom: -18px;
   transform: translateX(-50%);
   font-size: 28px;
+  z-index: 3;
+  pointer-events: none;
+}
+.mg-stock-row-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.mg-gift-row-wrap {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.mg-gift-chip {
+  transform: scale(0.92);
+}
+.mg-wrap-bow-real {
+  position: absolute;
+  top: 42%;
+  transform: translate(-50%, -50%);
+  font-size: 42px;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.35));
+  z-index: 3;
+  pointer-events: none;
+}
+.mg-bin-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.mg-bin {
+  display: grid;
+  place-items: center;
+  gap: 4px;
+  padding: 10px 6px;
+  border-radius: 14px;
+  border: 2px solid;
+  background: rgba(0,0,0,0.2);
+}
+.mg-bin-swatch, .mg-ball-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.3);
+}
+.mg-tower-stage {
+  position: relative;
+  height: 200px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+  background: rgba(0,0,0,0.25);
+  overflow: hidden;
+}
+.mg-tower-block {
+  position: absolute;
+  left: 50%;
+  width: 88px;
+  height: 20px;
+  margin-left: -44px;
+  border-radius: 6px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.25);
+}
+.mg-tower-block.falling {
+  outline: 2px solid rgba(255,246,236,0.5);
+}
+.mg-star-btn {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 36px;
+  background: none;
+  border: none;
+  color: #ffc857;
+  text-shadow: 0 0 12px rgba(255,200,87,0.8);
+}
+.mg-candle {
+  font-size: 28px;
+  min-width: 52px;
+  min-height: 52px;
+  border-radius: 12px;
+  border: 1px solid rgba(255,246,236,0.2);
+  background: rgba(0,0,0,0.25);
+}
+.mg-candle.on { background: rgba(255,200,87,0.2); }
+.mg-unwrap-box {
+  width: 100%;
+  min-height: 120px;
+  border: none;
+  border-radius: 16px;
+  color: #fff6ec;
+  font-weight: 700;
+  font-size: 18px;
+}
+.mg-chimney-door {
+  text-align: center;
+  padding: 24px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  background: #4a3030;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.mg-chimney-door.open { background: #2f8f5b; }
+.mg-scarf-pattern {
+  display: flex;
+  gap: 4px;
+  justify-content: center;
+  margin-bottom: 8px;
+  min-height: 28px;
+}
+.mg-scarf-stripe {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+.mg-hang-stage {
+  position: relative;
+  height: 100px;
+  margin-bottom: 8px;
+}
+.mg-hang-hook {
+  position: absolute;
+  left: 50%;
+  top: 20px;
+  font-size: 32px;
+  margin-left: -16px;
+}
+.mg-hang-center {
+  position: absolute;
+  left: 50%;
+  top: 70px;
+  width: 24px;
+  height: 4px;
+  margin-left: -12px;
+  background: #ffc857;
+  border-radius: 2px;
+}
+.mg-wish-wheel {
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  margin: 12px auto;
+  border: 4px solid rgba(255,246,236,0.35);
 }
 .mg-letter {
   background:

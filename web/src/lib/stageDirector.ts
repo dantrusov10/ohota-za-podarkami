@@ -74,16 +74,17 @@ class StageDirector {
     const h = window.innerHeight || 1
     const nx = (clientX / w) * 2 - 1
     const ny = (clientY / h) * 2 - 1
-    const x = Math.max(-2.2, Math.min(2.2, nx * 2.35))
-    const z = Math.max(-1.55, Math.min(1.7, -ny * 1.75 + 0.25))
+    // внутри видимого поля героев
+    const x = Math.max(-1.5, Math.min(1.5, nx * 1.7))
+    const z = Math.max(-0.9, Math.min(1.2, -ny * 1.35 + 0.15))
     return { x, z }
   }
 
   cellToGround(coordinate: string) {
     const col = coordinate.charCodeAt(0) - 65
     const row = Number(coordinate.slice(1)) - 1
-    const x = -1.75 + (col / 6) * 3.5
-    const z = 1.4 - (row / 3) * 1.2
+    const x = -1.4 + (col / 6) * 2.8
+    const z = 1.05 - (row / 3) * 1.7
     return { x, z }
   }
 

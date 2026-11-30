@@ -2,7 +2,7 @@
  * Shell / cup shuffle — motion model adapted from VET-Bench cup.html
  * (liutiedong/shellgame, MIT): identical cups, arc path swaps, track by eye.
  */
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { ContactShadows } from '@react-three/drei'
 import gsap from 'gsap'
@@ -109,6 +109,26 @@ function ShellBoard({
     cups.current.set(h.id, h)
   }
 
+  const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
+
+  const liftCup = useCallback((id: number, y: number, dur = 0.35) => {
+    const h = cups.current.get(id)
+    if (!h) return Promise.resolve()
+    return new Promise<void>((resolve) => {
+      h.group.userData.tweening = true
+      gsap.to(h.group.position, {
+        y,
+        duration: dur,
+        ease: 'power2.out',
+        onComplete: () => {
+          h.group.userData.tweening = false
+          setLiftY((L) => ({ ...L, [id]: y }))
+          resolve()
+        },
+      })
+    })
+  }, [])
+
   // Keep lift applied every frame
   useFrame(() => {
     cups.current.forEach((h) => {
@@ -125,10 +145,6 @@ function ShellBoard({
     let cancelled = false
     running.current = true
 
-    async function wait(ms: number) {
-      await new Promise((r) => setTimeout(r, ms))
-    }
-
     function placeCups() {
       slotOf.current = Array.from({ length: n }, (_, i) => i)
       prizeId.current = Math.floor(Math.random() * n)
@@ -142,24 +158,6 @@ function ShellBoard({
       setShowBall(false)
       setBallFollow(null)
       setPhase('preview')
-    }
-
-    function liftCup(id: number, y: number, dur = 0.35) {
-      const h = cups.current.get(id)
-      if (!h) return Promise.resolve()
-      return new Promise<void>((resolve) => {
-        h.group.userData.tweening = true
-        gsap.to(h.group.position, {
-          y,
-          duration: dur,
-          ease: 'power2.out',
-          onComplete: () => {
-            h.group.userData.tweening = false
-            setLiftY((L) => ({ ...L, [id]: y }))
-            resolve()
-          },
-        })
-      })
     }
 
     /** VET-Bench-style arc swap: one cup goes back, one forward */
@@ -258,36 +256,32 @@ function ShellBoard({
       running.current = false
       cups.current.forEach((h) => gsap.killTweensOf(h.group.position))
     }
-  }, [n, short, round, xs])
+  }, [n, short, round, xs, liftCup])
 
   const pick = (id: number) => {
     if (phase !== 'pick' || running.current) return
     running.current = true
     setPhase('reveal')
     const prize = prizeId.current
-    const cup = cups.current.get(id)
-    const prizeCup = cups.current.get(prize)
-    // сначала поднимаем выбранный колпак — видно шарик или пусто
-    if (cup) {
-      setBallFollow(prizeCup?.group ?? null)
+    // liftCup пишет liftY/tweening — иначе useFrame каждый кадр сбрасывает Y в 0
+    void (async () => {
+      setBallFollow(cups.current.get(prize)?.group ?? null)
       setShowBall(id === prize)
-      gsap.to(cup.group.position, { y: 0.55, duration: 0.4, ease: 'power2.out' })
-    }
-    // при промахе чуть позже открываем правильный
-    if (id !== prize && prizeCup) {
-      window.setTimeout(() => {
+      await liftCup(id, 0.62, 0.45)
+      if (id !== prize) {
+        await wait(350)
         setShowBall(true)
-        setBallFollow(prizeCup.group)
-        gsap.to(prizeCup.group.position, { y: 0.55, duration: 0.4, ease: 'power2.out' })
-      }, 550)
-    }
-    if (id === prize) {
-      gameAudio.playHit()
-      window.setTimeout(onWin, 1500)
-    } else {
-      gameAudio.playMiss()
-      window.setTimeout(onFail, 1800)
-    }
+        setBallFollow(cups.current.get(prize)?.group ?? null)
+        await liftCup(prize, 0.62, 0.4)
+        await wait(900)
+        gameAudio.playMiss()
+        onFail()
+      } else {
+        await wait(1100)
+        gameAudio.playHit()
+        onWin()
+      }
+    })()
   }
 
   // Expose phase to parent via DOM dataset on canvas parent — also local hint below
