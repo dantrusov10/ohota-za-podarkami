@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useGame } from '../game/GameContext'
 import { getGuaranteeForDate } from '../game/logic'
-import { hintVerseForPackaging } from '../game/seed'
+import { hintAuthorForPackaging, hintVerseForPackaging } from '../game/seed'
 import { CelebrateLottie } from './CelebrateLottie'
 import { fireGuaranteeConfetti, fireHitConfetti } from './Confetti'
 import { FestiveGift } from './FestiveGift'
@@ -118,6 +118,7 @@ export function ResultModal() {
       .find((h) => lastResult && h.coordinate === lastResult.coordinate)?.packagingId ??
     null
   const verse = prize?.hintVerse ?? hintVerseForPackaging(packagingId)
+  const verseAuthor = prize?.hintAuthor ?? hintAuthorForPackaging(packagingId)
   const isHoliday = Boolean(prize?.isGuarantee)
   const isNy = prize?.guaranteeDate?.endsWith('01-01')
   const isBd = prize?.guaranteeDate?.endsWith('01-08')
@@ -200,8 +201,9 @@ export function ResultModal() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.45 }}
                   >
-                    <p className="gift-hint-label">Загадка</p>
+                    <p className="gift-hint-label">{verseAuthor ? 'Стихи' : 'Записка'}</p>
                     <p className="gift-hint-verse">{verse}</p>
+                    {verseAuthor && <p className="gift-hint-author">— {verseAuthor}</p>}
                   </motion.div>
                 )}
               </>

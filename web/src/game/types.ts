@@ -11,8 +11,10 @@ export interface Prize {
   status: PrizeStatus
   isGuarantee: boolean
   guaranteeDate?: string // YYYY-MM-DD
-  /** Загадка в рифме при открытии клетки (без прямого названия) */
+  /** Стих к коробке (без названия приза) */
   hintVerse?: string
+  /** Автор фрагмента, если это классика */
+  hintAuthor?: string
 }
 
 export interface Cell {
