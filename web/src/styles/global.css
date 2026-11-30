@@ -2918,18 +2918,19 @@ html.is-lite .minigame-sheet {
 .mg-star-btn.bad { color: #ff5d6c; filter: drop-shadow(0 0 8px rgba(255,93,108,0.7)); }
 .mg-ribbon-stack {
   position: relative;
-  height: 140px;
+  height: 200px;
   margin: 8px 0 16px;
 }
 .mg-ribbon-strip {
   position: absolute;
-  left: 8%;
-  right: 8%;
-  height: 28px;
+  left: 6%;
+  right: 6%;
+  height: 32px;
   border: none;
   border-radius: 8px;
   color: #fff6ec;
   font-weight: 800;
+  box-shadow: 0 2px 0 rgba(0,0,0,0.25);
 }
 .mg-plinko {
   position: relative;
@@ -2949,6 +2950,14 @@ html.is-lite .minigame-sheet {
   font-size: 36px;
   color: #ffc857;
 }
+.mg-plinko-hole.wide {
+  font-size: 28px;
+  letter-spacing: -2px;
+  padding: 4px 14px;
+  background: rgba(255,200,87,0.18);
+  border-radius: 12px;
+  border: 2px solid rgba(255,200,87,0.55);
+}
 .mg-match3-grid {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
@@ -2958,8 +2967,14 @@ html.is-lite .minigame-sheet {
   aspect-ratio: 1;
   border: none;
   border-radius: 10px;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 .mg-match3-cell.sel { outline: 2px solid #ffc857; }
+.mg-match3-cell.flash {
+  outline: 3px solid #fff6ec;
+  box-shadow: 0 0 14px rgba(255,246,236,0.7);
+  transform: scale(1.08);
+}
 .mg-ddr-field {
   position: relative;
   height: 200px;
@@ -3006,20 +3021,44 @@ html.is-lite .minigame-sheet {
 }
 .mg-cookie-stage {
   position: relative;
-  width: 160px;
-  height: 160px;
+  width: 180px;
+  height: 180px;
   margin: 12px auto;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 40% 35%, #e8b87a 0%, #c4894a 55%, #8f5a2a 100%);
+  box-shadow: inset 0 0 0 3px rgba(90,45,15,0.35), 0 8px 20px rgba(0,0,0,0.35);
 }
 .mg-cookie-dough, .mg-cookie-stamp {
   position: absolute;
-  inset: 18px;
+  inset: 0;
   border-radius: 50%;
-  border: 3px dashed rgba(255,200,87,0.55);
+  pointer-events: none;
 }
-.mg-cookie-stamp {
-  inset: 28px;
-  border-style: solid;
-  border-color: #c23b4a;
+.mg-cookie-mark,
+.mg-cookie-needle {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  transform: translateX(-50%);
+  font-size: 22px;
+  line-height: 1;
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,0.45));
+}
+.mg-cookie-mark { color: #5a2d0e; }
+.mg-cookie-needle { color: #c23b4a; top: 8px; font-size: 26px; }
+.mg-cookie-stamp::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 42%;
+  margin-left: -2px;
+  margin-top: -42%;
+  background: #c23b4a;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(255,246,236,0.25);
 }
 .mg-snowman-stack {
   min-height: 120px;
@@ -3228,6 +3267,12 @@ html.is-lite .minigame-sheet {
   margin-left: -12px;
   background: #ffc857;
   border-radius: 2px;
+}
+.mg-hang-center.wide {
+  width: 48px;
+  margin-left: -24px;
+  height: 6px;
+  box-shadow: 0 0 10px rgba(255,200,87,0.55);
 }
 .mg-wish-wheel {
   width: 160px;

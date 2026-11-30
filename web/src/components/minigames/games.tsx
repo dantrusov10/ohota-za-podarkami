@@ -1,5 +1,4 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { motion } from 'framer-motion'
 import { isFestiveShortDay, MINIGAME_META, type MinigameId } from '../../game/minigames'
 import { gameAudio } from '../../lib/audio'
 import treeArt from '../../assets/scene/mg-tree-base.jpg'
@@ -685,49 +684,64 @@ function SnowShootInner({ today, win }: { today: string; win: () => void }) {
   const [gold, setGold] = useState(0)
   const [fail, setFail] = useState(false)
   const [left, setLeft] = useState(secs)
-  const [items, setItems] = useState<
-    { id: number; x: number; type: 'gold' | 'coal' | 'normal'; fall: number }[]
+  const [tick, setTick] = useState(0)
+  const flakes = useRef<
+    { id: number; x: number; y: number; vy: number; type: 'gold' | 'coal' | 'normal' }[]
   >([])
   const idRef = useRef(0)
   const goldRef = useRef(0)
   const done = useRef(false)
+  const failRef = useRef(false)
 
   useEffect(() => {
     goldRef.current = 0
     done.current = false
+    failRef.current = false
     setGold(0)
     setFail(false)
-    setItems([])
     setLeft(secs)
+    flakes.current = []
     idRef.current = 0
     const dur = secs * 1000
     const t0 = Date.now()
-    const spawn = window.setInterval(() => {
+    let lastSpawn = 0
+    let raf = 0
+    let last = performance.now()
+    const loop = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000)
+      last = now
       const elapsed = Date.now() - t0
-      if (elapsed > dur) return
       setLeft(Math.max(0, Math.ceil((dur - elapsed) / 1000)))
-      // со временем гуще и злее
+      if (elapsed > dur) {
+        if (!done.current && goldRef.current < need) {
+          failRef.current = true
+          setFail(true)
+        }
+        return
+      }
       const heat = elapsed / dur
-      const roll = Math.random()
-      const goldP = 0.22 - heat * 0.06
-      const coalP = 0.18 + heat * 0.12
-      const type = roll < goldP ? 'gold' : roll < goldP + coalP ? 'coal' : 'normal'
-      const id = idRef.current++
-      const fall = 1.35 + Math.random() * 0.55 + heat * 0.7
-      setItems((prev) => [
-        ...prev.filter((p) => p.id > id - 16),
-        { id, x: 6 + Math.random() * 88, type, fall },
-      ])
-    }, 380)
-    const end = window.setTimeout(() => {
-      window.clearInterval(spawn)
-      setItems([])
-      if (goldRef.current < need) setFail(true)
-    }, dur + 200)
-    return () => {
-      window.clearInterval(spawn)
-      window.clearTimeout(end)
+      if (now - lastSpawn > 380 - heat * 80) {
+        lastSpawn = now
+        const roll = Math.random()
+        const goldP = 0.22 - heat * 0.06
+        const coalP = 0.18 + heat * 0.12
+        const type = roll < goldP ? 'gold' : roll < goldP + coalP ? 'coal' : 'normal'
+        flakes.current.push({
+          id: idRef.current++,
+          x: 6 + Math.random() * 88,
+          y: -8,
+          vy: 38 + Math.random() * 22 + heat * 28,
+          type,
+        })
+      }
+      flakes.current = flakes.current
+        .map((f) => ({ ...f, y: f.y + f.vy * dt }))
+        .filter((f) => f.y < 118)
+      setTick((n) => n + 1)
+      raf = requestAnimationFrame(loop)
     }
+    raf = requestAnimationFrame(loop)
+    return () => cancelAnimationFrame(raf)
   }, [round, secs, need])
 
   useEffect(() => {
@@ -747,30 +761,28 @@ function SnowShootInner({ today, win }: { today: string; win: () => void }) {
       <p className="mg-hint">
         ✦ {gold}/{need} · ⏱ {left}с · уголь = проигрыш
       </p>
-      <div className="mg-shoot-field">
-        {items.map((it) => (
-          <motion.button
+      <div className="mg-shoot-field" data-tick={tick}>
+        {flakes.current.map((it) => (
+          <button
             key={it.id}
             type="button"
             className={`mg-flake-btn ${it.type}`}
-            style={{ left: `${it.x}%` }}
-            initial={{ top: '-12%', opacity: 1 }}
-            animate={{ top: '112%' }}
-            transition={{ duration: it.fall, ease: 'linear' }}
-            onAnimationComplete={() => setItems((p) => p.filter((x) => x.id !== it.id))}
+            style={{ left: `${it.x}%`, top: `${it.y}%`, position: 'absolute' }}
             onClick={() => {
-              setItems((p) => p.filter((x) => x.id !== it.id))
+              flakes.current = flakes.current.filter((x) => x.id !== it.id)
               if (it.type === 'gold') {
                 gameAudio.playTap()
                 setGold((g) => g + 1)
               } else if (it.type === 'coal') {
                 gameAudio.playMiss()
+                failRef.current = true
                 setFail(true)
               }
+              setTick((n) => n + 1)
             }}
           >
             {it.type === 'gold' ? '✦' : it.type === 'coal' ? '●' : '❄'}
-          </motion.button>
+          </button>
         ))}
       </div>
     </div>

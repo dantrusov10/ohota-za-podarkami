@@ -291,6 +291,7 @@ function HeroActor({
   const seekId = useRef(0)
   const lastSeek = useRef<StageSeek | null>(null)
   const wanderUntil = useRef(0)
+  const stuckCool = useRef(0)
   const targetDir = useRef(body.current.dir)
 
   useEffect(() => {
@@ -342,35 +343,48 @@ function HeroActor({
         moving = true
       }
     } else {
+      // если физика развернула героя (край/столкновение) — не тянем обратно в стену
+      const turn = Math.abs(Math.atan2(Math.sin(b.dir - targetDir.current), Math.cos(b.dir - targetDir.current)))
+      if (turn > 0.85) targetDir.current = b.dir
       if (t > wanderUntil.current) {
-        targetDir.current += (Math.random() - 0.5) * 1.1
-        wanderUntil.current = t + 2.2 + Math.random() * 2.8
+        targetDir.current += (Math.random() - 0.5) * 0.9
+        wanderUntil.current = t + 2.8 + Math.random() * 3.2
       }
-      b.dir = THREE.MathUtils.damp(b.dir, targetDir.current, 2.4, dampDt)
+      b.dir = THREE.MathUtils.damp(b.dir, targetDir.current, 2.2, dampDt)
+      const speed = walkSpeed * 1.15
       const beforeX = b.x
       const beforeZ = b.z
-      b.x += Math.sin(b.dir) * walkSpeed * dampDt
-      b.z += Math.cos(b.dir) * walkSpeed * dampDt
-      // если упёрлись (тряска на месте) — резко сменить курс
-      if (Math.hypot(b.x - beforeX, b.z - beforeZ) < walkSpeed * dampDt * 0.15) {
-        targetDir.current += Math.PI * (0.4 + Math.random() * 0.6) * (hero.id % 2 === 0 ? 1 : -1)
+      b.x += Math.sin(b.dir) * speed * dampDt
+      b.z += Math.cos(b.dir) * speed * dampDt
+      const moved = Math.hypot(b.x - beforeX, b.z - beforeZ)
+      if (moved < speed * dampDt * 0.35 && t > stuckCool.current) {
+        // анти-залипание: разворот к центру + короткий рывок
+        const toMid = Math.atan2(-b.x, -b.z + 0.2)
+        targetDir.current = toMid + (Math.random() - 0.5) * 0.8
         b.dir = targetDir.current
-        wanderUntil.current = t + 1.5
+        stuckCool.current = t + 1.1
+        wanderUntil.current = t + 2.2
+        b.x += Math.sin(b.dir) * 0.14
+        b.z += Math.cos(b.dir) * 0.14
       }
-      moving = true
+      moving = moved > 0.0008
     }
 
+    const preClampX = b.x
+    const preClampZ = b.z
     const clamped = clampHeroPos(b.x, b.z)
-    if (clamped.x !== b.x || clamped.z !== b.z) {
-      b.x = clamped.x
-      b.z = clamped.z
-      targetDir.current += Math.PI * 0.55 * (Math.random() > 0.5 ? 1 : -1)
+    b.x = clamped.x
+    b.z = clamped.z
+    if (clamped.x !== preClampX || clamped.z !== preClampZ) {
+      const toCenter = Math.atan2(-b.x * 0.35, 0.15 - b.z)
+      targetDir.current = toCenter + (hero.id % 2 === 0 ? 0.35 : -0.35)
       b.dir = targetDir.current
+      stuckCool.current = t + 0.5
     }
 
-    const pace = b.mode === 'seek' ? 5.2 : 3.4
-    b.bob = moving ? Math.abs(Math.sin(t * pace * gait)) * (b.mode === 'seek' ? 0.016 : 0.008) : 0
-    b.yaw = THREE.MathUtils.damp(b.yaw, b.dir, 3.2, dampDt)
+    const pace = b.mode === 'seek' ? 5.2 : 3.2
+    b.bob = moving ? Math.abs(Math.sin(t * pace * gait)) * (b.mode === 'seek' ? 0.014 : 0.006) : 0
+    b.yaw = THREE.MathUtils.damp(b.yaw, b.dir, 3.5, dampDt)
 
     root.current.position.set(b.x, y + b.bob, b.z)
     root.current.rotation.set(0, b.yaw, 0)

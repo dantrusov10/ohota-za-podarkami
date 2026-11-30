@@ -50,25 +50,34 @@ export function removeHeroBody(id: number) {
   bodies.delete(id)
 }
 
-function bounceFromEdges(b: HeroBody) {
+const edgeCool = new Map<number, number>()
+
+function bounceFromEdges(b: HeroBody, now: number) {
   const c = clampHeroPos(b.x, b.z)
+  const cool = edgeCool.get(b.id) ?? 0
+  let hit = false
   if (c.x !== b.x) {
     b.x = c.x
-    b.dir = b.x <= X_MIN + 0.01 ? 0.35 + Math.random() * 0.9 : Math.PI - (0.35 + Math.random() * 0.9)
+    hit = true
   }
   if (c.z !== b.z) {
     b.z = c.z
-    b.dir = b.z <= Z_MIN + 0.01 ? -0.45 + Math.random() * 0.9 : Math.PI + (-0.45 + Math.random() * 0.9)
+    hit = true
+  }
+  if (hit && now > cool) {
+    // всегда внутрь площадки, без дрожания у стены
+    b.dir = Math.atan2(-b.x * 0.4, 0.2 - b.z) + (Math.random() - 0.5) * 0.4
+    edgeCool.set(b.id, now + 0.85)
   }
 }
 
 /** Раз за кадр после апдейта позиций акторами */
-export function resolveHeroPhysics(_dt: number) {
+export function resolveHeroPhysics(dt: number) {
   const list = [...bodies.values()]
+  const now = performance.now() / 1000
 
-  for (const b of list) bounceFromEdges(b)
+  for (const b of list) bounceFromEdges(b, now)
 
-  // Мягкое разведение — не ходят друг сквозь друга, без тряски/падений
   for (let i = 0; i < list.length; i++) {
     for (let j = i + 1; j < list.length; j++) {
       const a = list[i]
@@ -76,7 +85,7 @@ export function resolveHeroPhysics(_dt: number) {
       const dx = b.x - a.x
       const dz = b.z - a.z
       const dist = Math.hypot(dx, dz) || 0.0001
-      const minDist = RADIUS * 2
+      const minDist = RADIUS * 2.05
       if (dist >= minDist) continue
 
       const nx = dx / dist
@@ -87,11 +96,11 @@ export function resolveHeroPhysics(_dt: number) {
       b.x += nx * push
       b.z += nz * push
 
-      // слегка разводят курсы, чтобы не залипали
-      if (a.mode === 'wander') a.dir -= 0.35
-      if (b.mode === 'wander') b.dir += 0.35
+      if (a.mode === 'wander') a.dir = Math.atan2(-nx, -nz)
+      if (b.mode === 'wander') b.dir = Math.atan2(nx, nz)
     }
   }
 
-  for (const b of list) bounceFromEdges(b)
+  for (const b of list) bounceFromEdges(b, now)
+  void dt
 }
