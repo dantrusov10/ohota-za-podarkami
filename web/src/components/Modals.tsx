@@ -1,26 +1,13 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { useGame } from '../game/GameContext'
 import { getGuaranteeForDate } from '../game/logic'
 import { hintAuthorForPackaging, hintVerseForPackaging } from '../game/seed'
-import { CelebrateLottie } from './CelebrateLottie'
 import { fireGuaranteeConfetti, fireHitConfetti } from './Confetti'
 import { FestiveGift } from './FestiveGift'
 
-function ResultSheet({
-  children,
-  className,
-}: {
-  children: ReactNode
-  className: string
-  active?: boolean
-}) {
-  // Без GSAP blur/rotateX — на части телефонов это давало долгий кадр и падение
+function ResultSheet({ children, className }: { children: ReactNode; className: string }) {
   return <div className={`modal-sheet ${className} result-sheet-safe`}>{children}</div>
-}
-
-function SnowBurst() {
-  return <div className="modal-snow modal-snow-static" aria-hidden />
 }
 
 export function ConfirmModal() {
@@ -42,8 +29,8 @@ export function ConfirmModal() {
         >
           <motion.div
             className={`modal-sheet confirm-sheet${isHoliday ? ' holiday-confirm' : ''}`}
-            initial={{ y: 64, opacity: 0, scale: 0.9, rotateX: 12 }}
-            animate={{ y: 0, opacity: 1, scale: 1, rotateX: 0 }}
+            initial={{ y: 64, opacity: 0, scale: 0.9 }}
+            animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 36, opacity: 0, scale: 0.96 }}
             transition={{ type: 'spring', stiffness: 300, damping: 22 }}
             onClick={(e) => e.stopPropagation()}
@@ -64,27 +51,14 @@ export function ConfirmModal() {
               <button type="button" className="btn btn-ghost" onClick={clearSelected}>
                 Отмена
               </button>
-              <motion.button
+              <button
                 type="button"
                 className="btn btn-primary"
                 style={{ flex: 1 }}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.97 }}
-                animate={{
-                  boxShadow: [
-                    '0 0 0 0 rgba(255,180,100,0.0)',
-                    '0 0 28px 2px rgba(255,160,90,0.45)',
-                    '0 0 0 0 rgba(255,180,100,0.0)',
-                  ],
-                }}
-                transition={{ duration: 2.2, repeat: Infinity }}
-                onClick={() => {
-                  // confetti только в ResultModal — иначе двойной вызов + гонка со StrictMode
-                  confirmShot()
-                }}
+                onClick={() => confirmShot()}
               >
                 {isHoliday ? 'Открыть праздник' : 'Открыть подарок'}
-              </motion.button>
+              </button>
             </div>
           </motion.div>
         </motion.div>
@@ -109,120 +83,93 @@ export function ResultModal() {
   const isHoliday = Boolean(prize?.isGuarantee)
   const isNy = prize?.guaranteeDate?.endsWith('01-01')
   const isBd = prize?.guaranteeDate?.endsWith('01-08')
-  const [showLottie, setShowLottie] = useState(false)
 
   useEffect(() => {
-    if (lastResult?.outcome === 'hit') {
-      if (isHoliday) fireGuaranteeConfetti()
-      else fireHitConfetti()
-      setShowLottie(true)
-      const t = window.setTimeout(() => setShowLottie(false), isHoliday ? 3200 : 2400)
-      return () => window.clearTimeout(t)
-    }
-    setShowLottie(false)
+    if (!lastResult || lastResult.outcome !== 'hit') return
+    const t = window.setTimeout(() => {
+      try {
+        if (isHoliday) fireGuaranteeConfetti()
+        else fireHitConfetti()
+      } catch {
+        /* confetti optional */
+      }
+    }, 60)
+    return () => window.clearTimeout(t)
   }, [lastResult, isHoliday])
+
+  if (!lastResult) return null
 
   const title = isNy
     ? 'С Новым годом!'
     : isBd
       ? 'С днём рождения!'
-      : lastResult?.outcome === 'hit'
+      : lastResult.outcome === 'hit'
         ? 'Новогодняя удача!'
         : 'Это поле пустое'
 
   const sub = isHoliday
     ? 'Это твой праздничный подарок. Под ёлкой — коробка с номером. Сегодня больше выстрелов нет.'
-    : lastResult?.outcome === 'hit'
+    : lastResult.outcome === 'hit'
       ? 'Под ёлкой ждёт коробка. Возьми её и открой сюрприз.'
       : 'Ничего страшного — завтра новая попытка и новый шанс на подарок.'
 
   return (
-    <AnimatePresence>
-      {lastResult && (
-        <motion.div
-          className="modal-backdrop"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-        >
-          <CelebrateLottie active={showLottie && lastResult.outcome === 'hit'} />
-          <ResultSheet
-            className={
-              isHoliday
-                ? 'guarantee-sheet'
-                : lastResult.outcome === 'hit'
-                  ? 'hit-sheet'
-                  : 'miss-sheet'
-            }
-          >
-            <SnowBurst />
-            {lastResult.outcome === 'hit' ? (
-              <>
-                <p className="status-chip ready">
-                  {isNy ? 'Новый год' : isBd ? 'День рождения' : 'Попадание!'}
-                </p>
-                <FestiveGift big />
-                <h2
-                  className="display"
-                  style={{ margin: '4px 0 8px', fontSize: isHoliday ? 34 : 32, textAlign: 'center' }}
-                >
-                  {title}
-                </h2>
-                <p className="muted hero-sub" style={{ textAlign: 'center' }}>
-                  {sub}
-                </p>
-                <div style={{ margin: '18px 0', textAlign: 'center' }}>
-                  <motion.span
-                    className={`packaging-pill${isHoliday ? ' packaging-pill-holiday' : ''}`}
-                    initial={{ scale: 0.6, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    transition={{ delay: 0.35, type: 'spring', stiffness: 260, damping: 12 }}
-                  >
-                    Коробка {packagingId ?? '—'}
-                  </motion.span>
-                </div>
-                {lastResult.outcome === 'hit' && verse && (
-                  <motion.div
-                    className="gift-hint-block"
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.45 }}
-                  >
-                    <p className="gift-hint-label">{verseAuthor ? 'Стихи' : 'Записка'}</p>
-                    <p className="gift-hint-verse">{verse}</p>
-                    {verseAuthor && <p className="gift-hint-author">— {verseAuthor}</p>}
-                  </motion.div>
-                )}
-              </>
-            ) : (
-              <>
-                <p className="status-chip">Мимо</p>
-                <motion.div
-                  className="miss-ring"
-                  initial={{ scale: 0.7, opacity: 0, rotate: -20 }}
-                  animate={{ scale: 1, opacity: 1, rotate: 0 }}
-                  transition={{ type: 'spring', stiffness: 200, damping: 14 }}
-                />
-                <h2 className="display" style={{ margin: '8px 0 8px', fontSize: 32, textAlign: 'center' }}>
-                  {title}
-                </h2>
-                <p className="muted hero-sub" style={{ textAlign: 'center' }}>
-                  {sub}
-                </p>
-              </>
-            )}
-            <button
-              type="button"
-              className="btn btn-primary"
-              style={{ width: '100%', marginTop: 18 }}
-              onClick={clearLastResult}
+    <div className="modal-backdrop">
+      <ResultSheet
+        className={
+          isHoliday ? 'guarantee-sheet' : lastResult.outcome === 'hit' ? 'hit-sheet' : 'miss-sheet'
+        }
+      >
+        {lastResult.outcome === 'hit' ? (
+          <>
+            <p className="status-chip ready">
+              {isNy ? 'Новый год' : isBd ? 'День рождения' : 'Попадание!'}
+            </p>
+            <FestiveGift big />
+            <h2
+              className="display"
+              style={{ margin: '4px 0 8px', fontSize: isHoliday ? 34 : 32, textAlign: 'center' }}
             >
-              Продолжить
-            </button>
-          </ResultSheet>
-        </motion.div>
-      )}
-    </AnimatePresence>
+              {title}
+            </h2>
+            <p className="muted hero-sub" style={{ textAlign: 'center' }}>
+              {sub}
+            </p>
+            <div style={{ margin: '18px 0', textAlign: 'center' }}>
+              <span className={`packaging-pill${isHoliday ? ' packaging-pill-holiday' : ''}`}>
+                Коробка {packagingId ?? '—'}
+              </span>
+            </div>
+            {verse && (
+              <div className="gift-hint-block">
+                <p className="gift-hint-label">{verseAuthor ? 'Стихи' : 'Записка'}</p>
+                <p className="gift-hint-verse">{verse}</p>
+                {verseAuthor && <p className="gift-hint-author">— {verseAuthor}</p>}
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <p className="status-chip">Мимо</p>
+            <div className="miss-ring" />
+            <h2 className="display" style={{ margin: '8px 0 8px', fontSize: 32, textAlign: 'center' }}>
+              {title}
+            </h2>
+            <p className="muted hero-sub" style={{ textAlign: 'center' }}>
+              {sub}
+            </p>
+          </>
+        )}
+        <button
+          type="button"
+          className="btn btn-primary"
+          style={{ width: '100%', marginTop: 18 }}
+          onClick={clearLastResult}
+        >
+          Продолжить
+        </button>
+      </ResultSheet>
+    </div>
   )
 }
 

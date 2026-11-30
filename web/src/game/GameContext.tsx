@@ -260,18 +260,16 @@ export function GameProvider({ children }: { children: ReactNode }) {
     confirmShot: () => {
       if (!selected) return null
       const coordinate = selected
-      let cellOut: Cell | null = null
-      let prizeOut: Prize | null = null
       try {
-        persistWith((prev) => {
-          const next = revealCell(prev, coordinate, today)
-          cellOut = next.cells.find((c) => c.coordinate === coordinate) ?? null
-          if (cellOut?.prizeId) {
-            prizeOut = next.prizes.find((p) => p.id === cellOut!.prizeId) ?? null
-          }
-          return next
-        })
+        // Считаем вне setState-updater: иначе StrictMode/сайд-эффекты
+        // успевают записать клетку, а UI падает на втором проходе.
+        const next = revealCell(state, coordinate, today)
+        const cellOut = next.cells.find((c) => c.coordinate === coordinate) ?? null
         if (!cellOut) return null
+        const prizeOut = cellOut.prizeId
+          ? (next.prizes.find((p) => p.id === cellOut.prizeId) ?? null)
+          : null
+        if (next !== state) persist(next)
         setLastResult(cellOut)
         setSelected(null)
         try {
@@ -279,7 +277,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           window.setTimeout(() => {
             try {
               if (prizeOut?.isGuarantee) gameAudio.playGuarantee()
-              else if (cellOut?.outcome === 'hit') gameAudio.playHit()
+              else if (cellOut.outcome === 'hit') gameAudio.playHit()
               else gameAudio.playMiss()
             } catch {
               /* sfx optional */

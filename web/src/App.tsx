@@ -47,20 +47,16 @@ function Shell() {
 
   if (loading) {
     return (
-      <>
-        <Atmosphere />
-        <div className="app-shell" style={{ display: 'grid', placeItems: 'center' }}>
-          <p className="display" style={{ fontSize: 28 }}>
-            Собираем сцену…
-          </p>
-        </div>
-      </>
+      <div className="app-shell" style={{ display: 'grid', placeItems: 'center' }}>
+        <p className="display" style={{ fontSize: 28 }}>
+          Собираем сцену…
+        </p>
+      </div>
     )
   }
 
   return (
     <>
-      <Atmosphere />
       <div
         className={`app-shell${view === 'home' || view === 'minigames' ? ' app-shell-play' : ''}`}
       >
@@ -85,6 +81,7 @@ function Shell() {
 export default function App() {
   return (
     <GameProvider>
+      <Atmosphere />
       <Shell />
     </GameProvider>
   )
