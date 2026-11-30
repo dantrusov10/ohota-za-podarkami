@@ -36,13 +36,11 @@ export const Atmosphere = memo(function Atmosphere() {
           <AuroraCanvas />
         </SoftBoundary>
       )}
-      {/* host с размером — иначе SoftBoundary-обёртка схлопывалась */}
+      {/* host с размером — иначе absolute-слой схлопывается */}
       <div className="scene3d-host">
-        <SoftBoundary label="scene3d">
-          <Suspense fallback={null}>
-            <Scene3D />
-          </Suspense>
-        </SoftBoundary>
+        <Suspense fallback={null}>
+          <Scene3D />
+        </Suspense>
       </div>
       <div className="stage-vignette" />
       <div className="stage-frame" />

@@ -92,7 +92,7 @@ button {
 .soft-boundary-root {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 3;
   display: block;
   width: 100%;
   height: 100%;
@@ -106,13 +106,11 @@ button {
 .scene3d-layer {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 3;
   pointer-events: none;
   width: 100%;
   height: 100%;
-  /* Soft fade only at very top so sky art remains; models live around the field */
-  mask-image: linear-gradient(180deg, transparent 0%, #000 8%, #000 100%);
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 8%, #000 100%);
+  /* Без CSS mask: на WebKit/мобильных mask+WebGL часто даёт полностью пустой слой */
 }
 
 .gift3d-stage {
@@ -535,7 +533,8 @@ button {
 .stage-vignette {
   position: absolute;
   inset: 0;
-  z-index: 4;
+  /* Под 3D: иначе нижний градиент ~0.8alpha полностью прячет диораму */
+  z-index: 2;
   pointer-events: none;
   background:
     radial-gradient(ellipse at 50% 42%, transparent 32%, rgba(8, 3, 16, 0.5) 100%),
@@ -575,9 +574,6 @@ button {
 
 .stage-lite .scene3d-layer {
   opacity: 1;
-  /* На телефоне почти без маски — иначе сцена «пропадает» */
-  mask-image: none;
-  -webkit-mask-image: none;
 }
 
 .orb {

@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { ContactShadows, useGLTF } from '@react-three/drei'
+import { useGLTF } from '@react-three/drei'
 import type { Group } from 'three'
 import * as THREE from 'three'
 import { isLiteVisuals } from '../lib/device'
@@ -19,6 +19,21 @@ function TransparentClear() {
   useLayoutEffect(() => {
     gl.setClearColor(0x000000, 0)
   }, [gl])
+  return null
+}
+
+/** Свой rAF: WebGLRenderer.setAnimationLoop на части GPU/WebKit не крутит кадры */
+function RafRenderLoop() {
+  const advance = useThree((s) => s.advance)
+  useEffect(() => {
+    let raf = 0
+    const tick = (t: number) => {
+      advance(t, true)
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [advance])
   return null
 }
 
@@ -399,23 +414,31 @@ function HeroesLayer() {
   )
 }
 
-function SceneContent({ lite }: { lite: boolean }) {
-  const treeScale = lite ? 0.95 : 1
+/** Свет + площадка без Suspense — иначе при зависании GLB сцена остаётся пустой */
+function SceneBase({ lite }: { lite: boolean }) {
   return (
     <>
       <TransparentClear />
       <FramedCamera lite={lite} />
-      <ambientLight intensity={0.55} color="#c8d4ff" />
-      <directionalLight position={[3, 6, 4]} intensity={1.2} color="#ffe0b8" />
+      <ambientLight intensity={0.7} color="#d0dcff" />
+      <directionalLight position={[3, 6, 4]} intensity={1.35} color="#ffe0b8" />
       <pointLight position={[-3, 2.4, 1.2]} intensity={1.2} color="#ff7a6e" distance={10} />
       <pointLight position={[3, 3, 0.8]} intensity={0.9} color="#7dffb3" distance={9} />
       <spotLight position={[0, 5.5, 2.5]} angle={0.65} penumbra={0.75} intensity={1.0} color="#ffd27a" />
 
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.72, 0]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.72, 0]} receiveShadow={false}>
         <circleGeometry args={[5.4, lite ? 32 : 64]} />
-        <meshStandardMaterial color="#eef3fb" roughness={0.9} metalness={0.04} />
+        <meshStandardMaterial color="#eef3fb" roughness={0.88} metalness={0.04} emissive="#9eb0d0" emissiveIntensity={0.12} />
       </mesh>
+      <FallingSnow count={lite ? 70 : 140} />
+    </>
+  )
+}
 
+function SceneModels({ lite }: { lite: boolean }) {
+  const treeScale = lite ? 0.95 : 1
+  return (
+    <>
       <TreeSway amp={0.04} speed={0.5} phase={0}>
         <Model
           path="tree-decorated.glb"
@@ -501,11 +524,12 @@ function SceneContent({ lite }: { lite: boolean }) {
         </>
       )}
 
-      <FallingSnow count={lite ? 70 : 140} />
       <SantaFlyby />
-      {!lite && (
-        <ContactShadows position={[0, -0.715, 0]} opacity={0.35} scale={9} blur={2.2} far={3} color="#1a1024" />
-      )}
+      {/* Простая тень без ContactShadows — тот чанк ~900KB вешал Suspense на пустом канвасе */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.71, 0]}>
+        <circleGeometry args={[2.8, 40]} />
+        <meshBasicMaterial color="#1a1024" transparent opacity={0.22} depthWrite={false} />
+      </mesh>
     </>
   )
 }
@@ -527,25 +551,33 @@ export function Scene3D() {
     <div className="scene3d-layer" aria-hidden>
       <Canvas
         dpr={lite ? 1 : [1, 1.5]}
-        frameloop="always"
-        camera={{ position: [0, 2.4, 6.5], fov: 40, near: 0.1, far: 60 }}
+        // never + свой rAF: setAnimationLoop у WebGLRenderer на части WebKit/GPU молча не крутит кадры
+        frameloop="never"
+        camera={{ position: [0, 2.25, 6.2], fov: 38, near: 0.1, far: 60 }}
         gl={{
           alpha: true,
           antialias: !lite,
-          premultipliedAlpha: true,
+          premultipliedAlpha: false,
           powerPreference: 'default',
           failIfMajorPerformanceCaveat: false,
           preserveDrawingBuffer: true,
         }}
         onCreated={({ gl, camera }) => {
-          gl.setClearColor(0x000000, 0)
           gl.domElement.style.pointerEvents = 'none'
-          camera.lookAt(0, 0.1, 0)
+          gl.setClearColor(0x000000, 0)
+          camera.position.set(0, 2.25, 6.2)
+          camera.lookAt(0, 0.15, 0)
+          camera.updateMatrixWorld()
+          if ('updateProjectionMatrix' in camera) {
+            ;(camera as THREE.PerspectiveCamera).updateProjectionMatrix()
+          }
         }}
         style={{ width: '100%', height: '100%', background: 'transparent', pointerEvents: 'none' }}
       >
+        <RafRenderLoop />
+        <SceneBase lite={lite} />
         <Suspense fallback={null}>
-          <SceneContent lite={lite} />
+          <SceneModels lite={lite} />
         </Suspense>
       </Canvas>
     </div>
