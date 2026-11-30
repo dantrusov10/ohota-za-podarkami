@@ -22,21 +22,6 @@ function TransparentClear() {
   return null
 }
 
-/** Свой rAF: WebGLRenderer.setAnimationLoop на части GPU/WebKit не крутит кадры */
-function RafRenderLoop() {
-  const advance = useThree((s) => s.advance)
-  useEffect(() => {
-    let raf = 0
-    const tick = (t: number) => {
-      advance(t, true)
-      raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [advance])
-  return null
-}
-
 /** Без lookAt камера смотрит горизонтально мимо диорамы — сцена «пропадает» */
 function FramedCamera({ lite }: { lite: boolean }) {
   const { camera, size } = useThree()
@@ -384,9 +369,10 @@ function HeroMesh({ kind }: { kind: StageHeroKind }) {
 }
 
 function PhysicsStepper() {
+  // Без priority: любой priority>0 в R3F отключает автоматический gl.render
   useFrame((_, dt) => {
     resolveHeroPhysics(Math.min(dt, 0.05))
-  }, 1)
+  })
   return null
 }
 
@@ -551,8 +537,7 @@ export function Scene3D() {
     <div className="scene3d-layer" aria-hidden>
       <Canvas
         dpr={lite ? 1 : [1, 1.5]}
-        // never + свой rAF: setAnimationLoop у WebGLRenderer на части WebKit/GPU молча не крутит кадры
-        frameloop="never"
+        frameloop="always"
         camera={{ position: [0, 2.25, 6.2], fov: 38, near: 0.1, far: 60 }}
         gl={{
           alpha: true,
@@ -574,7 +559,6 @@ export function Scene3D() {
         }}
         style={{ width: '100%', height: '100%', background: 'transparent', pointerEvents: 'none' }}
       >
-        <RafRenderLoop />
         <SceneBase lite={lite} />
         <Suspense fallback={null}>
           <SceneModels lite={lite} />
