@@ -5,6 +5,21 @@ import { gameAudio } from '../../lib/audio'
 import treeArt from '../../assets/scene/mg-tree-base.jpg'
 import { OrnamentIcon } from './Ornament'
 import { MinigameFrame } from './MinigameFrame'
+import {
+  CandleLightInner,
+  ChimneyInner,
+  FreezePopInner,
+  GiftStackInner,
+  IceSkateInner,
+  LightsTapInner,
+  OrnamentHangInner,
+  PresentPeekInner,
+  ScarfWeaveInner,
+  StarCatchInner,
+  UnwrapInner,
+  WishSpinInner,
+} from './gamesDay2'
+
 
 const Shell3DGame = lazy(() =>
   import('./Shell3D').then((m) => ({ default: m.Shell3DGame })),
@@ -926,14 +941,23 @@ function IcePathInner({ win }: { win: () => void }) {
         const pool = Array.from({ length: cols * rows }, (_, i) => i).filter(
           (i) => i !== start && i !== goal && i !== cur && !walls.has(i),
         )
+        // чаще ломаем клетки рядом с игроком
+        const near = pool.filter((i) => {
+          const pr = Math.floor(cur / cols)
+          const pc = cur % cols
+          const r = Math.floor(i / cols)
+          const c = i % cols
+          return Math.abs(pr - r) + Math.abs(pc - c) <= 2
+        })
+        const weighted = near.length ? [...near, ...near, ...pool] : pool
         const next = new Set<number>()
-        while (next.size < 2 && pool.length) {
-          next.add(pool[Math.floor(Math.random() * pool.length)])
+        while (next.size < 4 && weighted.length) {
+          next.add(weighted[Math.floor(Math.random() * weighted.length)])
         }
         setCracks([...next])
         return cur
       })
-    }, 1200)
+    }, 650)
     return () => window.clearInterval(tick)
   }, [round, walls])
 
@@ -1598,12 +1622,13 @@ function BellCountGame({ onSuccess }: Omit<Props, 'id' | 'today'>) {
   )
 }
 
-/** 14. Sled dodge */
+/** 14. Sled dodge — волны: всегда ровно 1 безопасная полоса, большой зазор между волнами */
 function SledDodgeInner({ win }: { win: () => void }) {
   const lanes = 3
   const [round, setRound] = useState(0)
   const [lane, setLane] = useState(1)
-  const [left, setLeft] = useState(15)
+  const [safeHint, setSafeHint] = useState(1)
+  const [left, setLeft] = useState(14)
   const [trees, setTrees] = useState<{ id: number; lane: number; y: number }[]>([])
   const [fail, setFail] = useState(false)
   const idRef = useRef(0)
@@ -1618,52 +1643,59 @@ function SledDodgeInner({ win }: { win: () => void }) {
   useEffect(() => {
     setLane(1)
     laneRef.current = 1
-    setLeft(15)
     setTrees([])
     setFail(false)
     failRef.current = false
     done.current = false
     idRef.current = 0
     const t0 = Date.now()
-    const dur = 12000
-    setLeft(12)
-    const tick = window.setInterval(() => {
+    const dur = 14000
+    setLeft(14)
+
+    // движение ёлок
+    const move = window.setInterval(() => {
       if (failRef.current || done.current) return
-      const elapsed = Date.now() - t0
-      setLeft(Math.max(0, Math.ceil((dur - elapsed) / 1000)))
+      setLeft(Math.max(0, Math.ceil((dur - (Date.now() - t0)) / 1000)))
       setTrees((prev) => {
-        const moved = prev
-          .map((t) => ({ ...t, y: t.y + 2.1 }))
-          .filter((t) => t.y < 110)
+        const moved = prev.map((t) => ({ ...t, y: t.y + 2.8 })).filter((t) => t.y < 115)
         for (const t of moved) {
-          // узкая зона удара — проще увернуться
-          if (t.y > 78 && t.y < 86 && t.lane === laneRef.current) {
+          if (t.y > 76 && t.y < 88 && t.lane === laneRef.current) {
             gameAudio.playMiss()
             failRef.current = true
             setFail(true)
             return []
           }
         }
-        if (Math.random() < 0.22) {
-          // не спавнить в той же полосе, где игрок, слишком часто
-          let lane = Math.floor(Math.random() * lanes)
-          if (lane === laneRef.current && Math.random() < 0.55) {
-            lane = (lane + 1 + Math.floor(Math.random() * 2)) % lanes
-          }
-          moved.push({ id: idRef.current++, lane, y: -12 })
-        }
         return moved
       })
-    }, 90)
+    }, 50)
+
+    // волны: 2 полосы закрыты, 1 свободна — и пауза, чтобы успеть перестроиться
+    const wave = window.setInterval(() => {
+      if (failRef.current || done.current) return
+      const safe = Math.floor(Math.random() * lanes)
+      setSafeHint(safe)
+      setTrees((prev) => {
+        const next = [...prev]
+        for (let L = 0; L < lanes; L++) {
+          if (L === safe) continue
+          next.push({ id: idRef.current++, lane: L, y: -18 })
+        }
+        return next
+      })
+    }, 1600)
+
     const end = window.setTimeout(() => {
-      window.clearInterval(tick)
+      window.clearInterval(move)
+      window.clearInterval(wave)
       if (!done.current && !failRef.current) {
         done.current = true
         win()
       }
     }, dur)
     return () => {
-      window.clearInterval(tick)
+      window.clearInterval(move)
+      window.clearInterval(wave)
       window.clearTimeout(end)
     }
   }, [round, win])
@@ -1674,8 +1706,15 @@ function SledDodgeInner({ win }: { win: () => void }) {
 
   return (
     <div className="mg-sled">
-      <p className="mg-hint">⏱ {left}с · ← →</p>
+      <p className="mg-hint">⏱ {left}с · свободная полоса подсвечена</p>
       <div className="mg-sled-field">
+        {[0, 1, 2].map((L) => (
+          <span
+            key={`safe-${L}`}
+            className={`mg-sled-lane${L === safeHint ? ' safe' : ''}`}
+            style={{ left: `${18 + L * 32}%` }}
+          />
+        ))}
         {trees.map((t) => (
           <span
             key={t.id}
@@ -1801,213 +1840,12 @@ function SnowmanBuildGame({ onSuccess }: Omit<Props, 'id' | 'today'>) {
   )
 }
 
-/** 16. Color bins — разложи шары по корзинам */
-function LightsTapInner({ win }: { win: () => void }) {
-  const bins = useMemo(
-    () =>
-      [
-        { id: 'r', color: '#c23b4a', label: 'Алая' },
-        { id: 'g', color: '#2f8f5b', label: 'Еловая' },
-        { id: 'b', color: '#3d6fb8', label: 'Синяя' },
-      ] as const,
-    [],
-  )
-  const [round, setRound] = useState(0)
-  const balls = useMemo(() => {
-    const list = [...bins, ...bins].map((b, i) => ({ key: `${b.id}-${i}`, id: b.id, color: b.color }))
-    return list.sort(() => Math.random() - 0.5)
-  }, [bins, round])
-  const [left, setLeft] = useState(() => balls.map((b) => b.key))
-  const [selected, setSelected] = useState<string | null>(null)
-  const [filled, setFilled] = useState<Record<string, number>>({ r: 0, g: 0, b: 0 })
-  const [fail, setFail] = useState(false)
-  const [errors, setErrors] = useState(0)
-
-  useEffect(() => {
-    setLeft(balls.map((b) => b.key))
-    setFilled({ r: 0, g: 0, b: 0 })
-    setSelected(null)
-    setErrors(0)
-    setFail(false)
-  }, [balls])
-
-  useEffect(() => {
-    if (left.length === 0) win()
-  }, [left, win])
-
-  if (fail) {
-    return (
-      <FailBar
-        onRetry={() => {
-          setRound((r) => r + 1)
-        }}
-      />
-    )
-  }
-
-  return (
-    <div className="mg-bins">
-      <div className="mg-bin-row">
-        {bins.map((bin) => (
-          <button
-            key={bin.id}
-            type="button"
-            className="mg-bin"
-            style={{ borderColor: bin.color }}
-            onClick={() => {
-              if (!selected) return
-              const ball = balls.find((b) => b.key === selected)
-              if (!ball) return
-              if (ball.id === bin.id) {
-                gameAudio.playTap()
-                setLeft((L) => L.filter((k) => k !== selected))
-                setFilled((f) => ({ ...f, [bin.id]: f[bin.id] + 1 }))
-                setSelected(null)
-              } else {
-                gameAudio.playMiss()
-                const e = errors + 1
-                setErrors(e)
-                setSelected(null)
-                if (e >= 2) setFail(true)
-              }
-            }}
-          >
-            <span className="mg-bin-swatch" style={{ background: bin.color }} />
-            <span className="mg-toy-cap">{bin.label}</span>
-            <span className="mg-hint muted">{filled[bin.id]}/2</span>
-          </button>
-        ))}
-      </div>
-      <div className="mg-toy-row mg-gift-row-wrap">
-        {left.map((key) => {
-          const ball = balls.find((b) => b.key === key)!
-          return (
-            <button
-              key={key}
-              type="button"
-              className={`mg-toy${selected === key ? ' selected' : ''}`}
-              onClick={() => {
-                gameAudio.playTap()
-                setSelected(key)
-              }}
-            >
-              <span className="mg-ball-dot" style={{ background: ball.color }} />
-            </button>
-          )
-        })}
-      </div>
-      <p className="mg-hint muted">Разложи шары по корзинам · ошибок {errors}/2</p>
-    </div>
-  )
-}
 
 function LightsTapGame({ onSuccess }: Omit<Props, 'id' | 'today'>) {
   return (
     <MinigameFrame rules={MINIGAME_META['lights-tap'].rules} onSuccess={onSuccess}>
       {(win) => <LightsTapInner win={win} />}
     </MinigameFrame>
-  )
-}
-
-/** 17. Balance tower — падающий блок, успей «усадить» 6 штук */
-function GiftStackInner({ win }: { win: () => void }) {
-  const NEED = 6
-  const [round, setRound] = useState(0)
-  const [count, setCount] = useState(0)
-  const [offset, setOffset] = useState(0)
-  const [fail, setFail] = useState(false)
-  const [stack, setStack] = useState<number[]>([0])
-  const raf = useRef(0)
-  const offsetRef = useRef(0)
-  const dirRef = useRef(1)
-  const last = useRef(0)
-
-  useEffect(() => {
-    setCount(0)
-    setOffset(0)
-    offsetRef.current = 0
-    dirRef.current = 1
-    setFail(false)
-    setStack([0])
-    last.current = 0
-    const speed = 1.6
-    const tick = () => {
-      let o = offsetRef.current + dirRef.current * speed
-      if (o > 42) {
-        o = 42
-        dirRef.current = -1
-      } else if (o < -42) {
-        o = -42
-        dirRef.current = 1
-      }
-      offsetRef.current = o
-      setOffset(o)
-      raf.current = requestAnimationFrame(tick)
-    }
-    raf.current = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf.current)
-  }, [round])
-
-  const drop = () => {
-    if (fail) return
-    const o = offsetRef.current
-    const diff = Math.abs(o - last.current)
-    if (diff > 18) {
-      gameAudio.playMiss()
-      setFail(true)
-      cancelAnimationFrame(raf.current)
-      return
-    }
-    gameAudio.playTap()
-    const placed = (last.current + o) / 2
-    last.current = placed
-    setStack((s) => [...s, placed])
-    const next = count + 1
-    setCount(next)
-    offsetRef.current = 0
-    setOffset(0)
-    if (next >= NEED) {
-      cancelAnimationFrame(raf.current)
-      win()
-    }
-  }
-
-  if (fail) {
-    return <FailBar text="Башня упала!" onRetry={() => setRound((r) => r + 1)} />
-  }
-
-  return (
-    <div className="mg-tower">
-      <div className="mg-tower-stage">
-        {stack.map((x, i) => (
-          <div
-            key={i}
-            className="mg-tower-block placed"
-            style={{
-              transform: `translateX(${x}px)`,
-              bottom: 8 + i * 22,
-              background: i % 2 ? '#c23b4a' : '#2f8f5b',
-            }}
-          />
-        ))}
-        {count < NEED && (
-          <div
-            className="mg-tower-block falling"
-            style={{
-              transform: `translateX(${offset}px)`,
-              bottom: 8 + stack.length * 22,
-              background: '#ffc857',
-            }}
-          />
-        )}
-      </div>
-      <p className="mg-hint muted">
-        Блок шатается · жми «Поставить» ровно над башней · {count}/{NEED}
-      </p>
-      <button type="button" className="btn btn-primary" style={{ width: '100%' }} onClick={drop}>
-        Поставить
-      </button>
-    </div>
   )
 }
 
@@ -2019,15 +1857,9 @@ function GiftStackGame({ onSuccess }: Omit<Props, 'id' | 'today'>) {
   )
 }
 
-/** 18. Wreath — листья внутрь, бант на кромке */
 function WreathTurnInner({ win }: { win: () => void }) {
-  // 0 = inward (победа)
-  const [rots, setRots] = useState(() => {
-    const r = Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 3))
-    return r
-  })
+  const [rots, setRots] = useState(() => Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 3)))
   const won = useRef(false)
-
   useEffect(() => {
     if (won.current) return
     if (rots.every((r) => r % 4 === 0)) {
@@ -2035,7 +1867,6 @@ function WreathTurnInner({ win }: { win: () => void }) {
       win()
     }
   }, [rots, win])
-
   return (
     <div className="mg-wreath">
       <div className="mg-wreath-ring">
@@ -2045,8 +1876,6 @@ function WreathTurnInner({ win }: { win: () => void }) {
             type="button"
             className="mg-wreath-seg"
             style={{
-              // leaf default points up; rotate segment around ring, then local rot.
-              // inward = tip toward center → local rotate 180 from "out"
               transform: `rotate(${i * 90}deg) translateY(-48px) rotate(${180 + r * 90}deg)`,
             }}
             onClick={() => {
@@ -2069,405 +1898,6 @@ function WreathTurnGame({ onSuccess }: Omit<Props, 'id' | 'today'>) {
     <MinigameFrame rules={MINIGAME_META['wreath-turn'].rules} onSuccess={onSuccess}>
       {(win) => <WreathTurnInner win={win} />}
     </MinigameFrame>
-  )
-}
-
-/** --- Days 19–28: compact unique games --- */
-function StarCatchInner({ win }: { win: () => void }) {
-  const [hits, setHits] = useState(0)
-  const [pos, setPos] = useState({ x: 40, y: 40 })
-  const [left, setLeft] = useState(12)
-  const [fail, setFail] = useState(false)
-  const [round, setRound] = useState(0)
-  useEffect(() => {
-    setHits(0)
-    setFail(false)
-    setLeft(12)
-    const t0 = Date.now()
-    const iv = window.setInterval(() => {
-      const rem = Math.max(0, 12 - Math.floor((Date.now() - t0) / 1000))
-      setLeft(rem)
-      setPos({ x: 12 + Math.random() * 70, y: 12 + Math.random() * 60 })
-    }, 700)
-    const end = window.setTimeout(() => {
-      window.clearInterval(iv)
-      setFail(true)
-    }, 12000)
-    return () => {
-      window.clearInterval(iv)
-      window.clearTimeout(end)
-    }
-  }, [round])
-  useEffect(() => {
-    if (hits >= 5) win()
-  }, [hits, win])
-  if (fail && hits < 5) return <FailBar text="Звезда ускользнула" onRetry={() => setRound((r) => r + 1)} />
-  return (
-    <div className="mg-star-field" style={{ position: 'relative', height: 220 }}>
-      <p className="mg-hint">✦ {hits}/5 · ⏱ {left}с</p>
-      <button
-        type="button"
-        className="mg-star-btn"
-        style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
-        onClick={() => {
-          gameAudio.playTap()
-          setHits((h) => h + 1)
-          setPos({ x: 12 + Math.random() * 70, y: 12 + Math.random() * 60 })
-        }}
-      >
-        ★
-      </button>
-    </div>
-  )
-}
-
-function CandleLightInner({ win }: { win: () => void }) {
-  const [lit, setLit] = useState(0)
-  const [fail, setFail] = useState(false)
-  if (fail) return <FailBar onRetry={() => { setLit(0); setFail(false) }} />
-  return (
-    <div className="mg-candles">
-      <div className="mg-toy-row">
-        {Array.from({ length: 5 }, (_, i) => (
-          <button
-            key={i}
-            type="button"
-            className={`mg-candle${i < lit ? ' on' : ''}`}
-            onClick={() => {
-              if (i === lit) {
-                gameAudio.playTap()
-                const n = lit + 1
-                setLit(n)
-                if (n >= 5) win()
-              } else {
-                gameAudio.playMiss()
-                setFail(true)
-              }
-            }}
-          >
-            {i < lit ? '🕯️' : '🧯'}
-          </button>
-        ))}
-      </div>
-      <p className="mg-hint muted">Слева направо · {lit}/5</p>
-    </div>
-  )
-}
-
-function UnwrapInner({ win }: { win: () => void }) {
-  const layers = ['#c23b4a', '#2f8f5b', '#3d6fb8', '#c9922e']
-  const [step, setStep] = useState(0)
-  return (
-    <div className="mg-unwrap">
-      <button
-        type="button"
-        className="mg-unwrap-box"
-        style={{ background: layers[Math.min(step, layers.length - 1)] }}
-        onClick={() => {
-          gameAudio.playTap()
-          const n = step + 1
-          setStep(n)
-          if (n >= layers.length) win()
-        }}
-      >
-        {step >= layers.length ? '🎁' : 'Снять слой'}
-      </button>
-      <p className="mg-hint muted">Слой {Math.min(step + 1, 4)}/4</p>
-    </div>
-  )
-}
-
-function ChimneyInner({ win }: { win: () => void }) {
-  const [open, setOpen] = useState(false)
-  const [score, setScore] = useState(0)
-  const [fail, setFail] = useState(false)
-  const [round, setRound] = useState(0)
-  useEffect(() => {
-    setScore(0)
-    setFail(false)
-    let on = false
-    const iv = window.setInterval(() => {
-      on = !on
-      setOpen(on)
-    }, 900)
-    return () => window.clearInterval(iv)
-  }, [round])
-  if (fail) return <FailBar text="Люк закрыт!" onRetry={() => setRound((r) => r + 1)} />
-  return (
-    <div className="mg-chimney">
-      <div className={`mg-chimney-door${open ? ' open' : ''}`}>{open ? 'OPEN' : 'CLOSED'}</div>
-      <button
-        type="button"
-        className="btn btn-primary"
-        style={{ width: '100%' }}
-        onClick={() => {
-          if (!open) {
-            gameAudio.playMiss()
-            setFail(true)
-            return
-          }
-          gameAudio.playTap()
-          const n = score + 1
-          setScore(n)
-          if (n >= 3) win()
-        }}
-      >
-        Бросить · {score}/3
-      </button>
-    </div>
-  )
-}
-
-function FreezePopInner({ win }: { win: () => void }) {
-  const [round, setRound] = useState(0)
-  const cells = useMemo(
-    () =>
-      Array.from({ length: 12 }, (_, i) => ({
-        id: i,
-        bad: Math.random() < 0.25,
-        gone: false,
-      })),
-    [round],
-  )
-  const [gone, setGone] = useState<number[]>([])
-  const [fail, setFail] = useState(false)
-  const blueLeft = cells.filter((c) => !c.bad && !gone.includes(c.id)).length
-  useEffect(() => {
-    if (blueLeft === 0) win()
-  }, [blueLeft, win])
-  if (fail) return <FailBar onRetry={() => { setRound((r) => r + 1); setGone([]); setFail(false) }} />
-  return (
-    <div className="mg-freeze">
-      <div className="mg-odd-grid mg-odd-grid-12">
-        {cells.map((c) =>
-          gone.includes(c.id) ? (
-            <span key={c.id} className="mg-odd-cell" />
-          ) : (
-            <button
-              key={c.id}
-              type="button"
-              className="mg-odd-cell"
-              onClick={() => {
-                if (c.bad) {
-                  gameAudio.playMiss()
-                  setFail(true)
-                } else {
-                  gameAudio.playTap()
-                  setGone((g) => [...g, c.id])
-                }
-              }}
-            >
-              {c.bad ? '●' : '❄'}
-            </button>
-          ),
-        )}
-      </div>
-      <p className="mg-hint muted">Лопай ❄ · не трогай ●</p>
-    </div>
-  )
-}
-
-function ScarfWeaveInner({ win }: { win: () => void }) {
-  const colors = ['#c23b4a', '#ffc857', '#2f8f5b', '#3d6fb8']
-  const [round, setRound] = useState(0)
-  const pattern = useMemo(
-    () => Array.from({ length: 5 }, () => colors[Math.floor(Math.random() * colors.length)]),
-    [round],
-  )
-  const [built, setBuilt] = useState<string[]>([])
-  const [fail, setFail] = useState(false)
-  if (fail) return <FailBar onRetry={() => { setRound((r) => r + 1); setBuilt([]); setFail(false) }} />
-  return (
-    <div className="mg-scarf">
-      <div className="mg-scarf-pattern">
-        {pattern.map((c, i) => (
-          <span key={i} className="mg-scarf-stripe" style={{ background: c }} />
-        ))}
-      </div>
-      <div className="mg-scarf-pattern">
-        {built.map((c, i) => (
-          <span key={i} className="mg-scarf-stripe" style={{ background: c }} />
-        ))}
-      </div>
-      <div className="mg-toy-row">
-        {colors.map((c) => (
-          <button
-            key={c}
-            type="button"
-            className="mg-toy"
-            onClick={() => {
-              const need = pattern[built.length]
-              if (c === need) {
-                gameAudio.playTap()
-                const next = [...built, c]
-                setBuilt(next)
-                if (next.length >= pattern.length) win()
-              } else {
-                gameAudio.playMiss()
-                setFail(true)
-              }
-            }}
-          >
-            <span className="mg-paper-swatch" style={{ background: c }} />
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function PresentPeekInner({ win }: { win: () => void }) {
-  const n = 4
-  const [round, setRound] = useState(0)
-  const prize = useMemo(() => Math.floor(Math.random() * n), [round])
-  const [phase, setPhase] = useState<'show' | 'pick' | 'fail'>('show')
-  const [order, setOrder] = useState(() => Array.from({ length: n }, (_, i) => i))
-  useEffect(() => {
-    setPhase('show')
-    setOrder(Array.from({ length: n }, (_, i) => i))
-    const t = window.setTimeout(() => {
-      setOrder((o) => [...o].sort(() => Math.random() - 0.5))
-      setPhase('pick')
-    }, 1200)
-    return () => window.clearTimeout(t)
-  }, [round, prize])
-  if (phase === 'fail') return <FailBar onRetry={() => { setRound((r) => r + 1); setPhase('show') }} />
-  return (
-    <div className="mg-peek">
-      <p className="mg-hint muted">{phase === 'show' ? 'Запомни коробку…' : 'Где подарок?'}</p>
-      <div className="mg-toy-row">
-        {order.map((id) => (
-          <button
-            key={id}
-            type="button"
-            className="mg-toy"
-            disabled={phase !== 'pick'}
-            onClick={() => {
-              if (id === prize) {
-                gameAudio.playHit()
-                win()
-              } else {
-                gameAudio.playMiss()
-                setPhase('fail')
-              }
-            }}
-          >
-            {phase === 'show' && id === prize ? '🎁' : '📦'}
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function OrnamentHangInner({ win }: { win: () => void }) {
-  const [hits, setHits] = useState(0)
-  const [x, setX] = useState(0)
-  const [failFlash, setFailFlash] = useState(false)
-  const [round, setRound] = useState(0)
-  const xRef = useRef(0)
-  useEffect(() => {
-    setHits(0)
-    let t = 0
-    const iv = window.setInterval(() => {
-      t += 0.08
-      const v = Math.sin(t) * 40
-      xRef.current = v
-      setX(v)
-    }, 30)
-    return () => window.clearInterval(iv)
-  }, [round])
-  return (
-    <div className="mg-hang">
-      <div className="mg-hang-stage">
-        <div className="mg-hang-hook" style={{ transform: `translateX(${x}px)` }}>
-          🪝
-        </div>
-        <div className="mg-hang-center" />
-      </div>
-      <p className="mg-hint muted">Попади в центр · {hits}/4{failFlash ? ' · мимо' : ''}</p>
-      <button
-        type="button"
-        className="btn btn-primary"
-        style={{ width: '100%' }}
-        onClick={() => {
-          if (Math.abs(xRef.current) <= 10) {
-            gameAudio.playTap()
-            const n = hits + 1
-            setHits(n)
-            setFailFlash(false)
-            if (n >= 4) win()
-          } else {
-            gameAudio.playMiss()
-            setFailFlash(true)
-            setHits(0)
-            setRound((r) => r + 1)
-          }
-        }}
-      >
-        Повесить
-      </button>
-    </div>
-  )
-}
-
-function IceSkateInner({ win }: { win: () => void }) {
-  // reuse sled but win on timer without crash — already have sled; simple lane dodge 10s
-  return <SledDodgeInner win={win} />
-}
-
-function WishSpinInner({ win }: { win: () => void }) {
-  const colors = ['#c23b4a', '#ffc857', '#2f8f5b', '#3d6fb8']
-  const [round, setRound] = useState(0)
-  const target = useMemo(() => Math.floor(Math.random() * 4), [round])
-  const [ang, setAng] = useState(0)
-  const [fail, setFail] = useState(false)
-  const angRef = useRef(0)
-  const raf = useRef(0)
-  useEffect(() => {
-    setFail(false)
-    let a = 0
-    const tick = () => {
-      a = (a + 3.2) % 360
-      angRef.current = a
-      setAng(a)
-      raf.current = requestAnimationFrame(tick)
-    }
-    raf.current = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf.current)
-  }, [round])
-  if (fail) return <FailBar onRetry={() => setRound((r) => r + 1)} />
-  return (
-    <div className="mg-wish">
-      <p className="mg-hint muted" style={{ display: 'flex', gap: 8, justifyContent: 'center', alignItems: 'center' }}>
-        Цель <span className="mg-paper-swatch" style={{ background: colors[target] }} />
-      </p>
-      <div
-        className="mg-wish-wheel"
-        style={{
-          background: `conic-gradient(${colors[0]} 0 90deg, ${colors[1]} 90deg 180deg, ${colors[2]} 180deg 270deg, ${colors[3]} 270deg 360deg)`,
-          transform: `rotate(${ang}deg)`,
-        }}
-      />
-      <button
-        type="button"
-        className="btn btn-primary"
-        style={{ width: '100%' }}
-        onClick={() => {
-          cancelAnimationFrame(raf.current)
-          const sector = Math.floor(((360 - (angRef.current % 360)) % 360) / 90)
-          if (sector === target) {
-            gameAudio.playHit()
-            win()
-          } else {
-            gameAudio.playMiss()
-            setFail(true)
-          }
-        }}
-      >
-        Стоп!
-      </button>
-    </div>
   )
 }
 
