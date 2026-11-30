@@ -26,6 +26,17 @@ export function parseISODate(iso: string): Date {
   return new Date(y, m - 1, d)
 }
 
+/** Сдвиг календарной даты на N дней (локальная дата без TZ-сюрпризов) */
+export function shiftISODate(iso: string, days: number): string {
+  const d = parseISODate(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  d.setDate(d.getDate() + days)
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
 export function formatRuDate(iso: string): string {
   if (!isValidISODate(iso)) return iso || '—'
   return new Intl.DateTimeFormat('ru-RU', {

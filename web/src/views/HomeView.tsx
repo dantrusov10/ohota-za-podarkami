@@ -43,8 +43,16 @@ export function HomeView() {
     statusText = 'Игра ещё не запущена — зайди в админку'
     chip = ''
   } else if (state.config.debugDate) {
-    statusText = `Тест-режим · ${state.config.debugDate} · безлимит выстрелов`
-    chip = 'ready'
+    if (!canShoot) {
+      statusText = `Тест · ${state.config.debugDate} · день закрыт (админ: следующий день)`
+      chip = 'done'
+    } else if (!minigamePassed) {
+      statusText = `Тест · ${state.config.debugDate} · сначала чудо дня`
+      chip = 'ready'
+    } else {
+      statusText = `Тест · ${state.config.debugDate} · 1 выстрел как в бою`
+      chip = 'ready'
+    }
   } else if (before) {
     statusText = `Старт ${formatRuDateFull(state.config.startDate)}`
     chip = ''

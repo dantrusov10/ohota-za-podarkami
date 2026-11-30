@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useGame } from '../game/GameContext'
-import { isValidISODate } from '../lib/dates'
+import { isValidISODate, shiftISODate } from '../lib/dates'
 
 export function AdminView() {
   const {
@@ -13,6 +13,7 @@ export function AdminView() {
     reshuffle,
     grantExtra,
     resetTodayMinigame,
+    advanceTestDay,
     undoTodayShot,
     resetGame,
     downloadBackup,
@@ -29,6 +30,10 @@ export function AdminView() {
   const [resetWord, setResetWord] = useState('')
   const [debugDraft, setDebugDraft] = useState(state.config.debugDate ?? '')
   const fileRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    setDebugDraft(state.config.debugDate ?? '')
+  }, [state.config.debugDate])
 
   if (!isAdmin) {
     return (
@@ -167,7 +172,7 @@ export function AdminView() {
           </p>
         )}
         <div className="field">
-          <span>Тестовая дата — безлимит выстрелов (сбрасывает выстрелы этого дня)</span>
+          <span>Тестовая дата — полный флоу дня: чудо → 1 клетка</span>
           <div className="row" style={{ marginTop: 6 }}>
             {[
               ['День 1', state.config.startDate],
@@ -187,6 +192,19 @@ export function AdminView() {
                 {label}
               </button>
             ))}
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={!state.config.debugDate}
+              title={
+                state.config.debugDate
+                  ? `Перейти на ${shiftISODate(state.config.debugDate, 1)}`
+                  : undefined
+              }
+              onClick={() => advanceTestDay()}
+            >
+              Следующий день →
+            </button>
             <button
               type="button"
               className="btn btn-ghost"
@@ -216,16 +234,26 @@ export function AdminView() {
           />
         </div>
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
-          Жми пресеты выше, не вводи случайные даты. Перед женой — «Сброс теста». Админ:{' '}
-          <code>#admin</code> или 5 тапов по заголовку.
+          Флоу как у жены: чудо дня → одна клетка. Потом «Следующий день →» или «Вернуть
+          выстрел» + «Сбросить чудо». Перед ней — «Сброс теста». Админ: <code>#admin</code>.
         </p>
       </div>
 
       <div className="card admin-section">
         <h3>Действия дня / тест</h3>
         <div className="row">
-          <button type="button" className="btn btn-primary" onClick={undoTodayShot}>
-            Вернуть выстрел сегодня
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              undoTodayShot()
+              resetTodayMinigame()
+            }}
+          >
+            Повторить день (выстрел + чудо)
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={undoTodayShot}>
+            Только вернуть выстрел
           </button>
           <button type="button" className="btn btn-ghost" onClick={grantExtra}>
             +1 выстрел сегодня
@@ -238,8 +266,8 @@ export function AdminView() {
           </button>
         </div>
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
-          «Вернуть выстрел» закрывает последнюю клетку за тестовую/сегодняшнюю дату — удобно
-          проверять анимации. Перемешивание лучше до старта сезона.
+          «Повторить день» — закрыть клетку и снова пройти чудо. «Следующий день» — новый день
+          сезона с другой мини-игрой.
         </p>
       </div>
 

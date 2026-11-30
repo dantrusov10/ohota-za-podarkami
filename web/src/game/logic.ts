@@ -106,8 +106,7 @@ export function shotsUsedOnDate(state: GameState, date: string): number {
 }
 
 export function shotsAllowedOnDate(state: GameState, date: string): number {
-  // Тестовая дата = режим отладки: можно стрелять много раз подряд
-  if (state.config.debugDate) return 999
+  // Тест-дата только подменяет «сегодня» — лимит как в бою: 1 (+ экстра из админки)
   return 1 + (state.extraShotsToday[date] ?? 0)
 }
 

@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import { gameAudio } from '../lib/audio'
-import { isValidISODate, moscowDate } from '../lib/dates'
+import { isValidISODate, moscowDate, shiftISODate } from '../lib/dates'
 import { hashPin, verifyPin } from '../lib/hash'
 import { exportState, importState, loadState, saveState } from '../lib/storage'
 import { pullRemoteState, pushRemoteState, supabaseEnabled } from '../lib/supabase'
@@ -79,6 +79,8 @@ interface GameContextValue {
   completeMinigame: () => void
   canSelectCell: boolean
   resetTodayMinigame: () => void
+  /** Тест: +1 календарный день, снова чудо → один выстрел */
+  advanceTestDay: () => void
 }
 
 const GameContext = createContext<GameContextValue | null>(null)
@@ -192,6 +194,22 @@ export function GameProvider({ children }: { children: ReactNode }) {
     () => persistWith((prev) => resetMinigameForDate(prev, today)),
     [persistWith, today],
   )
+  const advanceTestDay = useCallback(() => {
+    persistWith((prev) => {
+      const base =
+        prev.config.debugDate && isValidISODate(prev.config.debugDate)
+          ? prev.config.debugDate
+          : today
+      const nextDate = shiftISODate(base, 1)
+      let next: GameState = {
+        ...prev,
+        config: { ...prev.config, debugDate: nextDate },
+      }
+      next = clearShotsOnDate(next, nextDate)
+      next = resetMinigameForDate(next, nextDate)
+      return next
+    })
+  }, [persistWith, today])
 
   const value: GameContextValue = {
     state,
@@ -232,6 +250,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     completeMinigame,
     canSelectCell,
     resetTodayMinigame,
+    advanceTestDay,
     selected,
     clearSelected: () => setSelected(null),
     confirmShot: () => {
