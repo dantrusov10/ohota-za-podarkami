@@ -68,7 +68,7 @@ export function createInitialState(pinHash = ''): GameState {
   }
 }
 
-/** 8 major + 12 small on board, 8 misses. Guarantees stay off-board. */
+/** 8 major + 20 small on board, 0 misses. Guarantees stay off-board. */
 export function buildRandomBoard(prizes: Prize[]): Cell[] {
   const boardPrizes = prizes.filter((p) => !p.isGuarantee)
   const expectedHits = 28 - BOARD_MISS_COUNT
