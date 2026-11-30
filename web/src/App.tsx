@@ -4,7 +4,6 @@ import { ConfirmModal, GuaranteeModal, ResultModal } from './components/Modals'
 import { MinigameSheet } from './components/minigames/MinigameSheet'
 import { ResultBoundary } from './components/ResultBoundary'
 import { SoundToggle } from './components/SoundToggle'
-import { StagePlayButton } from './components/StagePlayButton'
 import { StagePlayOverlay } from './components/StagePlayOverlay'
 import { GameProvider, useGame } from './game/GameContext'
 import { useStagePlayMode } from './hooks/useStageDirector'
@@ -73,7 +72,6 @@ function Shell() {
       )}
 
       {view !== 'admin' && !stagePlay && <SoundToggle />}
-      {view === 'home' && !stagePlay && <StagePlayButton />}
       <StagePlayOverlay />
 
       {!stagePlay && view !== 'minigames' && <MinigameSheet />}
