@@ -159,13 +159,15 @@ export function GameProvider({ children }: { children: ReactNode }) {
     const unlock = () => {
       void gameAudio.unlock()
     }
-    window.addEventListener('pointerdown', unlock, { once: true })
-    window.addEventListener('touchstart', unlock, { once: true })
-    window.addEventListener('keydown', unlock, { once: true })
+    // capture + passive: ловим первый тап раньше, чем его съест UI
+    window.addEventListener('pointerdown', unlock, { once: true, capture: true })
+    window.addEventListener('touchstart', unlock, { once: true, capture: true, passive: true })
+    window.addEventListener('keydown', unlock, { once: true, capture: true })
+    // Автооткрытие чуда дня тоже считается жестом после первого тапа по шиту
     return () => {
-      window.removeEventListener('pointerdown', unlock)
-      window.removeEventListener('touchstart', unlock)
-      window.removeEventListener('keydown', unlock)
+      window.removeEventListener('pointerdown', unlock, true)
+      window.removeEventListener('touchstart', unlock, true)
+      window.removeEventListener('keydown', unlock, true)
     }
   }, [])
 
@@ -183,7 +185,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   const canSelectCell = canShoot && minigamePassed
 
-  const openMinigame = useCallback(() => setMinigameOpen(true), [])
+  const openMinigame = useCallback(() => {
+    void gameAudio.unlock()
+    setMinigameOpen(true)
+  }, [])
   const closeMinigame = useCallback(() => setMinigameOpen(false), [])
   const completeMinigame = useCallback(() => {
     // Functional update — иначе в тест-режиме можно затереть свежий state

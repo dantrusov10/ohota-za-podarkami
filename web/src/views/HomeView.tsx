@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion'
 import { useEffect, useRef } from 'react'
 import { Board } from '../components/Board'
 import { Garland } from '../components/Garland'
@@ -85,7 +84,6 @@ export function HomeView() {
     }
   }
 
-  // Каждый день сначала чудо — открываем шит сами, не ждём тапа по клетке
   useEffect(() => {
     if (!state.config.setupComplete) return
     if (before || after) return
@@ -94,28 +92,10 @@ export function HomeView() {
   }, [today, canShoot, minigamePassed, before, after, state.config.setupComplete, openMinigame])
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-      className="stack home-festive"
-    >
+    <div className="stack home-festive">
       <header onClick={openAdminSecret} style={{ cursor: 'default', userSelect: 'none' }}>
-        <motion.p
-          className="kicker kicker-glow"
-          animate={{ opacity: [0.65, 1, 0.65] }}
-          transition={{ duration: 2.8, repeat: Infinity }}
-        >
-          Для {state.config.playerName} · Новый год
-        </motion.p>
-        <motion.h1
-          className="display hero-title"
-          initial={{ opacity: 0, letterSpacing: '0.04em' }}
-          animate={{ opacity: 1, letterSpacing: '0.01em' }}
-          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-        >
-          {state.config.title}
-        </motion.h1>
+        <p className="kicker kicker-glow">Для {state.config.playerName} · Новый год</p>
+        <h1 className="display hero-title">{state.config.title}</h1>
         <p className="hero-sub muted">
           {formatRuDateFull(today)}
           {!before && !after ? ` · День ${Math.max(day, 1)} из ${total}` : ''}
@@ -123,14 +103,9 @@ export function HomeView() {
         </p>
       </header>
 
-      <motion.div
-        className="card card-festive"
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.12 }}
-      >
+      <div className="card card-festive">
         <Garland lit={lit} total={total} />
-        <div style={{ marginTop: 14 }}>
+        <div style={{ marginTop: 10 }}>
           <span className={`status-chip ${chip}`}>{statusText}</span>
         </div>
         {!before && !after && state.config.setupComplete && (
@@ -168,9 +143,9 @@ export function HomeView() {
             <span>коробки</span>
           </div>
         </div>
-      </motion.div>
+      </div>
 
       <Board />
-    </motion.div>
+    </div>
   )
 }

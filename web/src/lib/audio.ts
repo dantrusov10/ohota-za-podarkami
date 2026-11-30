@@ -91,18 +91,56 @@ class GameAudio {
 
   private ensureMusic() {
     if (this.tracks.length) return
-    this.tracks = PLAYLIST.map((path) => {
-      const h = this.makeTrack([path], false)
-      h.on('end', () => this.playNext())
-      h.on('loaderror', () => {
-        if (!this.usingFallback) this.fallbackToMusicBox()
-      })
-      return h
-    })
+    // Сначала короткий локальный bed — играет сразу; плейлист подтягиваем следом
+    const bed = this.makeTrack([...FALLBACK_MUSIC], true)
+    this.tracks = [bed]
+    this.trackIndex = 0
+    this.usingFallback = true
     this.chimes = new Howl({
       src: [asset('audio/hit.wav')],
       volume: 0.14,
       preload: true,
+    })
+    // Фоном грузим каролы и переключаемся, когда первый готов
+    window.setTimeout(() => this.promotePlaylist(), 0)
+  }
+
+  private promotePlaylist() {
+    if (!this.usingFallback) return
+    const first = this.makeTrack([PLAYLIST[0]], false)
+    first.on('end', () => this.playNext())
+    first.on('loaderror', () => {
+      /* остаёмся на music-box bed */
+    })
+    first.once('load', () => {
+      if (!this.usingFallback) return
+      const prev = this.currentTrack()
+      const rest = PLAYLIST.slice(1).map((path) => {
+        const h = this.makeTrack([path], false)
+        h.on('end', () => this.playNext())
+        h.on('loaderror', () => this.playNext())
+        return h
+      })
+      first.on('loaderror', () => this.fallbackToMusicBox())
+      this.usingFallback = false
+      this.tracks = [first, ...rest]
+      this.trackIndex = 0
+      try {
+        if (prev && prev !== first) {
+          prev.fade(prev.volume(), 0, 480)
+          window.setTimeout(() => {
+            try {
+              prev.stop()
+              prev.unload()
+            } catch {
+              /* ignore */
+            }
+          }, 500)
+        }
+      } catch {
+        /* ignore */
+      }
+      if (this.enabled && this.unlocked) this.startAmbient()
     })
   }
 
@@ -171,8 +209,10 @@ class GameAudio {
     }
     this.unlocked = true
     this.ready = true
-    if (this.enabled) this.startAmbient()
-    else Howler.mute(true)
+    if (this.enabled) {
+      // Сразу жмём play в том же user-gesture тике — iOS иначе молчит
+      this.startAmbient()
+    } else Howler.mute(true)
   }
 
   setEnabled(on: boolean) {
@@ -237,9 +277,10 @@ class GameAudio {
         m.volume(0)
         m.play()
       }
-      this.applyVol(m, this.targetVol, 1400)
+      // Короткий fade — на телефоне «тишина» после тапа бесит
+      this.applyVol(m, this.targetVol, this.usingFallback ? 280 : 700)
       this.scheduleNext(m)
-      if (this.chimeTimer == null) {
+      if (this.chimeTimer == null && !this.usingFallback) {
         this.chimeTimer = window.setInterval(() => {
           if (!this.enabled || !this.chimes || this.ducked) return
           this.chimes.rate(0.9 + Math.random() * 0.25)
@@ -248,7 +289,15 @@ class GameAudio {
       }
     }
     if (m.state() === 'loaded') kick()
-    else m.once('load', kick)
+    else {
+      m.once('load', kick)
+      // html5 иногда уже играет buffer — пробуем сразу
+      try {
+        m.play()
+      } catch {
+        /* wait for load */
+      }
+    }
   }
 
   stopAmbient() {
