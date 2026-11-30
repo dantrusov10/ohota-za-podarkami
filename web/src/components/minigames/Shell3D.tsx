@@ -65,13 +65,14 @@ function Ball({ visible, follow }: { visible: boolean; follow: THREE.Group | nul
   const ref = useRef<THREE.Mesh>(null)
   useFrame(() => {
     if (!ref.current || !follow) return
-    ref.current.position.set(follow.position.x, 0.1, follow.position.z)
+    // шарик лежит на столе; когда колпак поднят — всё равно виден под ним
+    ref.current.position.set(follow.position.x, 0.11, follow.position.z)
+    ref.current.visible = visible
   })
-  if (!visible) return null
   return (
-    <mesh ref={ref} castShadow>
-      <sphereGeometry args={[0.1, 20, 20]} />
-      <meshStandardMaterial color="#ffc857" emissive="#ff8a3d" emissiveIntensity={0.65} metalness={0.35} />
+    <mesh ref={ref} castShadow visible={visible}>
+      <sphereGeometry args={[0.11, 20, 20]} />
+      <meshStandardMaterial color="#ffc857" emissive="#ff8a3d" emissiveIntensity={0.85} metalness={0.35} />
     </mesh>
   )
 }
@@ -265,21 +266,27 @@ function ShellBoard({
     setPhase('reveal')
     const prize = prizeId.current
     const cup = cups.current.get(id)
+    const prizeCup = cups.current.get(prize)
+    // сначала поднимаем выбранный колпак — видно шарик или пусто
     if (cup) {
-      setBallFollow(cups.current.get(prize)?.group ?? null)
-      setShowBall(true)
-      gsap.to(cup.group.position, { y: 0.48, duration: 0.35, ease: 'power2.out' })
-      if (id !== prize) {
-        const p = cups.current.get(prize)
-        if (p) gsap.to(p.group.position, { y: 0.48, duration: 0.35, delay: 0.15, ease: 'power2.out' })
-      }
+      setBallFollow(prizeCup?.group ?? null)
+      setShowBall(id === prize)
+      gsap.to(cup.group.position, { y: 0.55, duration: 0.4, ease: 'power2.out' })
+    }
+    // при промахе чуть позже открываем правильный
+    if (id !== prize && prizeCup) {
+      window.setTimeout(() => {
+        setShowBall(true)
+        setBallFollow(prizeCup.group)
+        gsap.to(prizeCup.group.position, { y: 0.55, duration: 0.4, ease: 'power2.out' })
+      }, 550)
     }
     if (id === prize) {
       gameAudio.playHit()
-      window.setTimeout(onWin, 650)
+      window.setTimeout(onWin, 1500)
     } else {
       gameAudio.playMiss()
-      window.setTimeout(onFail, 900)
+      window.setTimeout(onFail, 1800)
     }
   }
 
@@ -383,7 +390,7 @@ export function Shell3DGame({
             ? 'Следи за перемещениями по дуге'
             : phase === 'pick'
               ? 'Кликни по колпаку'
-              : '…'}
+              : 'Открываем колпак…'}
       </p>
     </div>
   )

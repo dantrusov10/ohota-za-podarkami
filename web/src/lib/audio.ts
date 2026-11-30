@@ -345,11 +345,32 @@ class GameAudio {
     else this.startAmbient()
   }
 
+  private duckResume = false
+
+  /** Полностью глушит/ставит на паузу фон (ритм, демо) */
   duckMusic(on: boolean) {
     this.ducked = on
     const m = this.currentHowl()
-    if (!m || !m.playing()) return
-    this.applyVol(m, this.targetVol, 280)
+    if (!m) return
+    if (on) {
+      this.duckResume = m.playing()
+      try {
+        m.volume(0)
+        if (m.playing()) m.pause()
+      } catch {
+        /* ignore */
+      }
+      return
+    }
+    if (this.duckResume && this.enabled && this.unlocked) {
+      try {
+        if (!m.playing()) m.play()
+        this.applyVol(m, this.targetVol, 450)
+      } catch {
+        /* ignore */
+      }
+    }
+    this.duckResume = false
   }
 
   private play(key: string) {

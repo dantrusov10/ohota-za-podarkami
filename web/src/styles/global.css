@@ -2417,30 +2417,46 @@ html.is-lite .minigame-sheet {
   overflow: hidden;
   box-shadow: inset 0 0 40px rgba(0,0,0,0.35);
 }
+.mg-tree-veil {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 20%, rgba(255,200,87,0.12), transparent 45%),
+    linear-gradient(180deg, rgba(10,6,18,0.15), rgba(10,6,18,0.45));
+  pointer-events: none;
+}
 .mg-slot {
   position: absolute;
   display: grid;
   place-items: center;
-  gap: 2px;
-  padding: 4px;
-  min-width: 52px;
-  border-radius: 14px;
-  background: rgba(12, 6, 20, 0.45);
-  border: 2px dashed rgba(255, 200, 87, 0.55);
-  backdrop-filter: blur(4px);
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(12, 6, 20, 0.18);
+  border: 1px solid rgba(255, 246, 236, 0.18);
+  box-shadow: 0 0 0 1px rgba(0,0,0,0.2);
 }
+.mg-slot.dim { opacity: 0.35; }
 .mg-slot.filled {
-  border-style: solid;
-  background: rgba(255, 200, 87, 0.2);
+  border-color: rgba(255, 200, 87, 0.55);
+  background: rgba(255, 200, 87, 0.12);
+  box-shadow: 0 4px 14px rgba(0,0,0,0.35);
 }
 .mg-slot.target {
-  box-shadow: 0 0 0 2px #ffc857, 0 0 16px rgba(255,200,87,0.5);
+  border-color: #ffc857;
+  box-shadow: 0 0 0 2px #ffc857, 0 0 18px rgba(255,200,87,0.55);
+}
+.mg-hook {
+  width: 10px;
+  height: 14px;
+  border: 2px solid rgba(255,200,87,0.7);
+  border-bottom: none;
+  border-radius: 10px 10px 0 0;
+  box-shadow: 0 6px 0 -4px rgba(255,200,87,0.45);
 }
 .mg-slot-label {
-  font-size: 9px;
-  font-weight: 650;
-  color: rgba(255,246,236,0.9);
-  line-height: 1;
+  display: none;
 }
 .mg-slot-star { left: 50%; top: 4%; transform: translateX(-50%); }
 .mg-slot-ball-r { left: 14%; top: 34%; }
@@ -2796,6 +2812,137 @@ html.is-lite .minigame-sheet {
   background:
     linear-gradient(160deg, rgba(200,230,255,0.22), rgba(80,120,180,0.18));
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.25);
+}
+.mg-ice-cell.wall {
+  background: linear-gradient(160deg, rgba(60,70,90,0.85), rgba(30,35,50,0.95));
+  color: rgba(255,246,236,0.45);
+  opacity: 1;
+  cursor: default;
+}
+.mg-fail-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-content: center;
+  gap: 10px;
+  background: rgba(12, 6, 20, 0.72);
+  border-radius: 16px;
+  padding: 16px;
+}
+.mg-trace { position: relative; }
+.mg-paper-swatch {
+  display: inline-block;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 2px solid rgba(255,246,236,0.5);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.25);
+}
+.mg-bow-marks {
+  display: flex;
+  justify-content: space-between;
+  width: min(220px, 70%);
+  margin: 0 auto 8px;
+}
+.mg-bow-mark {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(255,246,236,0.2);
+}
+.mg-bow-mark.need {
+  background: #ffc857;
+  box-shadow: 0 0 12px #ffc857;
+}
+.mg-sled-field {
+  position: relative;
+  height: 220px;
+  border-radius: 16px;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(40,70,110,0.35), rgba(20,30,50,0.55)),
+    repeating-linear-gradient(90deg, transparent, transparent 31%, rgba(255,255,255,0.06) 32%, transparent 33%);
+  border: 1px solid rgba(158,201,255,0.2);
+  margin-bottom: 10px;
+}
+.mg-sled-tree, .mg-sled-you {
+  position: absolute;
+  font-size: 28px;
+  transform: translateX(-50%);
+}
+.mg-sled-you { bottom: 12%; z-index: 2; }
+.mg-snowman-stack {
+  min-height: 120px;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 12px;
+}
+.mg-snow-part { font-size: 34px; line-height: 1; }
+.mg-snow-base { font-size: 42px; }
+.mg-snow-mid { font-size: 34px; }
+.mg-snow-head { font-size: 30px; }
+.mg-lights-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.mg-light-bulb {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: none;
+  background: radial-gradient(circle at 35% 30%, #ffe9a8, #ff8a3d 55%, #a04020);
+  color: #1a1024;
+  font-weight: 800;
+  font-size: 18px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+}
+.mg-light-bulb.blank {
+  background: radial-gradient(circle at 35% 30%, #6a7080, #2a3038);
+  color: rgba(255,246,236,0.35);
+}
+.mg-stack-tower {
+  min-height: 100px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  margin-bottom: 12px;
+}
+.mg-stack-box {
+  border-radius: 6px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 2px 6px rgba(0,0,0,0.3);
+}
+.mg-wreath-ring {
+  position: relative;
+  width: 160px;
+  height: 160px;
+  margin: 12px auto;
+  border-radius: 50%;
+  border: 10px solid rgba(47,143,91,0.55);
+  background: radial-gradient(circle, rgba(255,246,236,0.08), transparent 60%);
+}
+.mg-wreath-seg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 40px;
+  height: 40px;
+  margin: -20px;
+  border: none;
+  background: transparent;
+  font-size: 28px;
+  transform-origin: center center;
+}
+.mg-wreath-bow {
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
+  font-size: 28px;
 }
 .mg-letter {
   background:

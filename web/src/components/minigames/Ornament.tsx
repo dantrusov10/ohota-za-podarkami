@@ -51,11 +51,18 @@ export function OrnamentIcon({
   }
 
   if (kind === 'junk') {
+    // уголёк — выглядит как «игрушка», без подписи «лишнее»
     return (
       <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
-        <rect x="8" y="10" width="16" height="14" rx="3" fill="#2a1830" stroke="#ffb4a2" strokeWidth="1.6" opacity={o} />
-        <path d="M6 10h20M12 10V8h8v2" stroke="#ffb4a2" strokeWidth="1.6" fill="none" opacity={o} />
-        <path d="M11 15h10M11 19h7" stroke="#ffb4a2" strokeWidth="1.2" opacity={0.35} />
+        <defs>
+          <radialGradient id={`${uid}-g`} cx="40%" cy="35%" r="65%">
+            <stop offset="0%" stopColor="#5a5a62" />
+            <stop offset="100%" stopColor="#1a1a22" />
+          </radialGradient>
+        </defs>
+        <ellipse cx="16" cy="18" rx="10" ry="9" fill={ghost ? 'none' : `url(#${uid}-g)`} stroke="#3a3a44" strokeWidth="1.4" opacity={o} />
+        <ellipse cx="12" cy="15" rx="2" ry="1.2" fill="#8a8a96" opacity={ghost ? 0 : 0.35} />
+        <path d="M10 22c2 2 10 2 12-1" stroke="#0c0c10" strokeWidth="1.2" fill="none" opacity={o * 0.5} />
       </svg>
     )
   }
