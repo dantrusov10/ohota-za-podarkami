@@ -1,4 +1,4 @@
-/** Движение героев: только край поля, без столкновений */
+/** Движение героев: край поля + мягкое разведение (без падений) */
 
 export type HeroBody = {
   id: number
@@ -15,9 +15,10 @@ export const HERO_BOUNDS = {
   X_MAX: 2.05,
   Z_MIN: -1.45,
   Z_MAX: 1.65,
+  RADIUS: 0.3,
 }
 
-const { X_MIN, X_MAX, Z_MIN, Z_MAX } = HERO_BOUNDS
+const { X_MIN, X_MAX, Z_MIN, Z_MAX, RADIUS } = HERO_BOUNDS
 const bodies = new Map<number, HeroBody>()
 
 export function ensureHeroBody(id: number, x: number, z: number): HeroBody {
@@ -60,7 +61,34 @@ function bounceFromEdges(b: HeroBody) {
 
 /** Раз за кадр после апдейта позиций акторами */
 export function resolveHeroPhysics(_dt: number) {
-  for (const b of bodies.values()) {
-    bounceFromEdges(b)
+  const list = [...bodies.values()]
+
+  for (const b of list) bounceFromEdges(b)
+
+  // Мягкое разведение — не ходят друг сквозь друга, без тряски/падений
+  for (let i = 0; i < list.length; i++) {
+    for (let j = i + 1; j < list.length; j++) {
+      const a = list[i]
+      const b = list[j]
+      const dx = b.x - a.x
+      const dz = b.z - a.z
+      const dist = Math.hypot(dx, dz) || 0.0001
+      const minDist = RADIUS * 2
+      if (dist >= minDist) continue
+
+      const nx = dx / dist
+      const nz = dz / dist
+      const push = (minDist - dist) * 0.55
+      a.x -= nx * push
+      a.z -= nz * push
+      b.x += nx * push
+      b.z += nz * push
+
+      // слегка разводят курсы, чтобы не залипали
+      if (a.mode === 'wander') a.dir -= 0.35
+      if (b.mode === 'wander') b.dir += 0.35
+    }
   }
+
+  for (const b of list) bounceFromEdges(b)
 }

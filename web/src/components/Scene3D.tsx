@@ -154,40 +154,45 @@ function FallingSnow({ count }: { count: number }) {
   return <points geometry={geo} material={mat} />
 }
 
-/** Дед Мороз: GLB-сани + Kenney-олени; тап по небу / редкий автопролёт */
+/** Дед Мороз: GLB-сани + Kenney-олени; тап по небу — сразу */
 function SantaFlyby() {
   const ref = useRef<Group>(null)
   const flying = useRef(false)
   const t0 = useRef(0)
-  const duration = useRef(10)
+  const duration = useRef(7)
   const lastSantaId = useRef(0)
-  const nextAuto = useRef(45 + Math.random() * 40)
+  const nextAuto = useRef(50 + Math.random() * 40)
+  // сани смотрят носом в локальный +Z; курс полёта +X → yaw = −π/2
+  const FACE_YAW = -Math.PI / 2
 
-  const startFlight = (t: number) => {
-    if (!ref.current || flying.current) return
+  const startFlight = (t: number, force = false) => {
+    if (!ref.current) return
+    if (flying.current && !force) return
     flying.current = true
     t0.current = t
-    duration.current = 9 + Math.random() * 2
+    duration.current = 6.5 + Math.random() * 1.5
     ref.current.visible = true
-    ref.current.position.set(-5.0, 1.15, -1.15)
-    ref.current.rotation.set(0.04, Math.PI / 2, 0.02)
-    ref.current.scale.setScalar(0.42)
+    // старт у левого края — сразу в кадре
+    ref.current.position.set(-3.6, 1.25, -0.85)
+    ref.current.rotation.set(0.06, FACE_YAW, 0.02)
+    ref.current.scale.setScalar(0.48)
   }
 
   useFrame(({ clock }) => {
     if (!ref.current) return
     const t = clock.elapsedTime
 
+    // тап по небу — мгновенный перезапуск пролёта
     if (stageDirector.santaFlyId !== lastSantaId.current) {
       lastSantaId.current = stageDirector.santaFlyId
-      if (stageDirector.santaFlyId > 0) startFlight(t)
+      if (stageDirector.santaFlyId > 0) startFlight(t, true)
     }
 
     if (!flying.current) {
       ref.current.visible = false
       if (t >= nextAuto.current) {
-        startFlight(t)
-        nextAuto.current = t + 50 + Math.random() * 40
+        startFlight(t, true)
+        nextAuto.current = t + 55 + Math.random() * 40
       }
       return
     }
@@ -195,25 +200,24 @@ function SantaFlyby() {
     const u = (t - t0.current) / duration.current
     if (u >= 1) {
       flying.current = false
-      nextAuto.current = t + 35 + Math.random() * 30
+      nextAuto.current = t + 40 + Math.random() * 35
       ref.current.visible = false
       return
     }
-    ref.current.position.set(
-      -5.0 + u * 10.2,
-      1.2 + Math.sin(u * Math.PI) * 0.32 + Math.sin(t * 2) * 0.02,
-      -1.15 + Math.sin(u * Math.PI) * 0.18,
-    )
-    ref.current.rotation.z = 0.02 + Math.sin(t * 2.6) * 0.02
-    ref.current.rotation.x = 0.04 + Math.sin(t * 1.8) * 0.015
+    const x = -3.6 + u * 7.4
+    const y = 1.3 + Math.sin(u * Math.PI) * 0.28 + Math.sin(t * 2) * 0.02
+    const z = -0.85 + Math.sin(u * Math.PI) * 0.12
+    ref.current.position.set(x, y, z)
+    ref.current.rotation.set(0.05 + Math.sin(t * 1.8) * 0.02, FACE_YAW, 0.03 + Math.sin(t * 2.6) * 0.025)
   })
 
   return (
     <group ref={ref} visible={false}>
       <Suspense fallback={null}>
-        <Model path="reindeer.glb" scale={0.22} position={[-1.25, 0, 0.06]} rotation={[0, Math.PI / 2, 0]} />
-        <Model path="reindeer.glb" scale={0.22} position={[-0.78, 0, -0.06]} rotation={[0, Math.PI / 2, 0]} />
-        <Model path="santa-sleigh.glb" scale={0.55} position={[0.55, 0, 0]} rotation={[0, Math.PI / 2, 0]} />
+        {/* +Z = вперёд: олени впереди саней */}
+        <Model path="reindeer.glb" scale={0.22} position={[0.06, 0, 1.15]} rotation={[0, Math.PI, 0]} />
+        <Model path="reindeer.glb" scale={0.22} position={[-0.06, 0, 0.7]} rotation={[0, Math.PI, 0]} />
+        <Model path="santa-sleigh.glb" scale={0.55} position={[0, 0, -0.2]} />
       </Suspense>
     </group>
   )
