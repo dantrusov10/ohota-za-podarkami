@@ -112,11 +112,19 @@ export function shotsAllowedOnDate(state: GameState, date: string): number {
 }
 
 export function canShootToday(state: GameState, today = moscowDate()): boolean {
+  return shootBlockReason(state, today) === null
+}
+
+/** Почему нельзя стрелять — для подсказок на поле (не путать с «выстрел использован») */
+export function shootBlockReason(state: GameState, today = moscowDate()): string | null {
   const { startDate, endDate, setupComplete, debugDate } = state.config
-  if (!setupComplete) return false
-  // В тест-режиме дата может быть любой — сезон не блокирует
-  if (!debugDate && (today < startDate || today > endDate)) return false
-  return shotsUsedOnDate(state, today) < shotsAllowedOnDate(state, today)
+  if (!setupComplete) return 'Сначала запусти игру в админке (PIN)'
+  if (!debugDate && today < startDate) return `Сезон с ${startDate}. Включи «День 1» в админке`
+  if (!debugDate && today > endDate) return 'Сезон окончен'
+  if (shotsUsedOnDate(state, today) >= shotsAllowedOnDate(state, today)) {
+    return 'Выстрел на сегодня уже использован'
+  }
+  return null
 }
 
 /**
@@ -317,6 +325,15 @@ export function undoLastShotOnDate(state: GameState, date: string): GameState {
       },
     ],
   }
+}
+
+/** Убрать все выстрелы за дату (тест: чистый день) */
+export function clearShotsOnDate(state: GameState, date: string): GameState {
+  let next = state
+  while (next.history.some((h) => h.date === date)) {
+    next = undoLastShotOnDate(next, date)
+  }
+  return next
 }
 
 export function markSetupComplete(state: GameState, pinHash: string): GameState {

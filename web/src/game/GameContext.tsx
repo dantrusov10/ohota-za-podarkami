@@ -15,12 +15,14 @@ import { pullRemoteState, pushRemoteState, supabaseEnabled } from '../lib/supaba
 import {
   canShootToday,
   claimGuarantee,
+  clearShotsOnDate,
   createInitialState,
   getGuaranteeForDate,
   grantExtraShot,
   markSetupComplete,
   randomizeBoard,
   revealCell,
+  shootBlockReason,
   shotsAllowedOnDate,
   shotsUsedOnDate,
   stats,
@@ -46,6 +48,7 @@ interface GameContextValue {
   loginAdmin: (pin: string) => Promise<boolean>
   logoutAdmin: () => void
   canShoot: boolean
+  shootBlock: string | null
   shotsLeft: number
   s: ReturnType<typeof stats>
   streak: number
@@ -161,6 +164,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const canShoot = canShootToday(state, today)
+  const shootBlock = shootBlockReason(state, today)
   const used = shotsUsedOnDate(state, today)
   const allowed = shotsAllowedOnDate(state, today)
   const s = useMemo(() => stats(state), [state])
@@ -208,6 +212,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     },
     logoutAdmin: () => setIsAdmin(false),
     canShoot,
+    shootBlock,
     shotsLeft: Math.max(0, allowed - used),
     s,
     streak,
@@ -280,15 +285,25 @@ export function GameProvider({ children }: { children: ReactNode }) {
       const pinHash = await hashPin(pin)
       persist(markSetupComplete(state, pinHash))
       setIsAdmin(true)
+      // Остаёмся в админке — удобно сразу выбрать тестовую дату
     },
     reshuffle: () => persist(randomizeBoard(state)),
     grantExtra: () => persist(grantExtraShot(state, today)),
     undoTodayShot: () => persist(undoLastShotOnDate(state, today)),
     resetGame: () => {
-      const fresh = createInitialState(state.config.adminPinHash)
-      fresh.config = { ...fresh.config, adminPinHash: state.config.adminPinHash, setupComplete: false }
+      const pinHash = state.config.adminPinHash
+      const fresh = createInitialState(pinHash)
+      // PIN уже был — игру можно сразу тестировать, без повторного «запуска»
+      fresh.config = {
+        ...fresh.config,
+        adminPinHash: pinHash,
+        setupComplete: Boolean(pinHash),
+        debugDate: null,
+      }
       persist(fresh)
       setIsAdmin(true)
+      setSelected(null)
+      setLastResult(null)
       setView('admin')
     },
     downloadBackup: () => {
@@ -308,10 +323,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
           nextConfig.debugDate = null
         }
         let next: GameState = { ...prev, config: nextConfig }
-        // Смена тест-даты = новый день → чудо дня снова обязательно
+        // Смена тест-даты = чистый день: снова чудо + снова можно стрелять
         if ('debugDate' in patch) {
           const d = nextConfig.debugDate
-          if (d) next = resetMinigameForDate(next, d)
+          if (d) {
+            next = clearShotsOnDate(next, d)
+            next = resetMinigameForDate(next, d)
+          }
         }
         return next
       })

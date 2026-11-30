@@ -67,7 +67,7 @@ export function AdminView() {
                 disabled={setupPin.length < 4}
                 onClick={async () => {
                   await completeSetup(setupPin)
-                  setView('home')
+                  // Не уводим на поле сразу — сначала можно включить «День 1»
                 }}
               >
                 Запустить игру
@@ -127,6 +127,7 @@ export function AdminView() {
           <button
             type="button"
             className="btn btn-primary"
+            disabled={!state.config.setupComplete}
             onClick={() => {
               window.location.hash = ''
               setView('home')
@@ -159,8 +160,14 @@ export function AdminView() {
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
           Сегодня (Москва): {today}. Период: {state.config.startDate} — {state.config.endDate}.
         </p>
+        {!state.config.setupComplete && (
+          <p style={{ color: '#ff8a9a', margin: '0 0 8px', fontSize: 13 }}>
+            Игра не запущена — выстрелы на поле не откроются. Задай PIN выше / перезапусти
+            сессию.
+          </p>
+        )}
         <div className="field">
-          <span>Тестовая дата — безлимит выстрелов</span>
+          <span>Тестовая дата — безлимит выстрелов (сбрасывает выстрелы этого дня)</span>
           <div className="row" style={{ marginTop: 6 }}>
             {[
               ['День 1', state.config.startDate],
@@ -171,7 +178,7 @@ export function AdminView() {
               <button
                 key={label}
                 type="button"
-                className="btn btn-ghost"
+                className={`btn ${state.config.debugDate === date ? 'btn-primary' : 'btn-ghost'}`}
                 onClick={() => {
                   setDebugDraft(date)
                   updateConfig({ debugDate: date })
