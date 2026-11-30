@@ -1,2 +1,5 @@
 Kenney Holiday Kit (CC0 1.0) — https://kenney.nl/assets/holiday-kit
 Models used: tree-decorated, tree-decorated-snow, snowman-hat, presents, snowflakes, candy-cane, reindeer, lights.
+
+Santa's Sleigh (polyfork / Christmas Village, free for commercial use) — santa-sleigh.glb
+https://polyfork.dev/asset/santa-s-sleigh-f1a047

@@ -17,11 +17,11 @@ export function StagePlayOverlay() {
         if ((e.target as HTMLElement).closest('button')) return
         void gameAudio.unlock()
         gameAudio.playTap()
-        stageDirector.seekFromScreen(e.clientX, e.clientY)
+        stageDirector.handleScreenTap(e.clientX, e.clientY)
       }}
     >
       <div className="stage-play-hud">
-        <p className="stage-play-hint">Тапни — все герои бегут, снег густеет</p>
+        <p className="stage-play-hint">Земля — герои бегут · Небо — летит Дед Мороз</p>
         <div className="stage-play-actions">
           <button
             type="button"

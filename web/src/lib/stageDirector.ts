@@ -14,10 +14,12 @@ export type StageSeek = {
   at: number
 }
 
-/** Общий дирижёр сцены: тапы → герои бегут, снег вспыхивает */
+/** Общий дирижёр сцены: земля → герои, небо → Дед Мороз */
 class StageDirector {
   playMode = false
   seek: StageSeek | null = null
+  /** Инкремент → SantaFlyby стартует пролёт */
+  santaFlyId = 0
   snowBurstUntil = 0
   heroes: StageHeroInstance[] = [
     { id: 1, kind: 'snowman' },
@@ -85,7 +87,12 @@ class StageDirector {
     return { x, z }
   }
 
-  /** Все герои бегут в точку + снег гуще */
+  isSkyTap(clientY: number) {
+    const h = window.innerHeight || 1
+    return clientY < h * 0.4
+  }
+
+  /** Герои бегут к точке, потом разбредаются; снег гуще */
   seekTo(x: number, z: number) {
     this.seekSeq += 1
     this.seek = { id: this.seekSeq, x, z, at: Date.now() }
@@ -93,9 +100,24 @@ class StageDirector {
     this.notify()
   }
 
-  seekFromScreen(clientX: number, clientY: number) {
+  requestSantaFly() {
+    this.santaFlyId += 1
+    this.burstSnow(1800)
+    this.notify()
+  }
+
+  /** Тап: верх экрана — небо/Дед Мороз, низ — земля/герои */
+  handleScreenTap(clientX: number, clientY: number) {
+    if (this.isSkyTap(clientY)) {
+      this.requestSantaFly()
+      return
+    }
     const p = this.screenToGround(clientX, clientY)
     this.seekTo(p.x, p.z)
+  }
+
+  seekFromScreen(clientX: number, clientY: number) {
+    this.handleScreenTap(clientX, clientY)
   }
 
   seekFromCell(coordinate: string) {
