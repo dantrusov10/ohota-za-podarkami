@@ -1,4 +1,9 @@
-import { createSeedPrizes, END_DATE, START_DATE } from './seed'
+import {
+  BOARD_MISS_COUNT,
+  createSeedPrizes,
+  END_DATE,
+  START_DATE,
+} from './seed'
 import { COLS, ROWS, type Cell, type GameConfig, type GameState, type Prize } from './types'
 import { moscowDate } from '../lib/dates'
 
@@ -59,18 +64,22 @@ export function createInitialState(pinHash = ''): GameState {
   }
 }
 
-/** 8 major + 13 small on board, 7 misses. Guarantees stay off-board. */
+/** 8 major + 12 small on board, 8 misses. Guarantees stay off-board. */
 export function buildRandomBoard(prizes: Prize[]): Cell[] {
   const boardPrizes = prizes.filter((p) => !p.isGuarantee)
-  if (boardPrizes.length !== 21) {
-    throw new Error(`Expected 21 board prizes, got ${boardPrizes.length}`)
+  const expectedHits = 28 - BOARD_MISS_COUNT
+  if (boardPrizes.length !== expectedHits) {
+    throw new Error(`Expected ${expectedHits} board prizes, got ${boardPrizes.length}`)
   }
   const coords = allCoordinates()
   if (coords.length !== 28) throw new Error('Expected 28 cells')
 
   const slots: Array<{ outcome: 'hit' | 'miss'; prizeId: string | null }> = [
     ...boardPrizes.map((p) => ({ outcome: 'hit' as const, prizeId: p.id })),
-    ...Array.from({ length: 7 }, () => ({ outcome: 'miss' as const, prizeId: null })),
+    ...Array.from({ length: BOARD_MISS_COUNT }, () => ({
+      outcome: 'miss' as const,
+      prizeId: null,
+    })),
   ]
 
   const shuffled = shuffle(slots)

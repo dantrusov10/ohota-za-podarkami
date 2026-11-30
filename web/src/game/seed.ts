@@ -5,16 +5,16 @@ export const END_DATE = '2027-01-10'
 export const NY_DATE = '2027-01-01'
 export const BD_DATE = '2027-01-08'
 
-/** Баланс поля: 8 major + 13 small + 7 miss = 28; гарантии вне поля */
-export const BOARD_MISS_COUNT = 7
-export const BOARD_SMALL_COUNT = 13
+/** Баланс поля: 8 major + 12 small + 8 miss = 28; гарантии вне поля */
+export const BOARD_MISS_COUNT = 8
+export const BOARD_SMALL_COUNT = 12
 export const BOARD_MAJOR_COUNT = 8
 
 type SeedPrize = Omit<Prize, 'id' | 'status' | 'packagingId'>
 
 /**
- * Намёки — загадки в рифме (народные / детские классические + под современные вещи).
- * Без названия приза. Без прозы.
+ * Намёки — загадки в рифме.
+ * Без названия приза.
  */
 export function createSeedPrizes(): Prize[] {
   const majors: SeedPrize[] = [
@@ -22,9 +22,8 @@ export function createSeedPrizes(): Prize[] {
       name: 'Lador — кондиционер для волос',
       tier: 'major',
       isGuarantee: false,
-      // мягкость волос после мытья
       hintVerse:
-        'После пены и воды\nЧтоб легли послушно пряди —\nНе шампунь, а след второй:\nШёлк в ладони, без досады.',
+        'Пену смыла — пряди чисты,\nНо стоят торчком, пушисты.\nЧем их гладкими вернуть?\nКаплей после — вот и путь.',
     },
     {
       name: 'Bioderma Sensibio — крем',
@@ -38,7 +37,7 @@ export function createSeedPrizes(): Prize[] {
       tier: 'major',
       isGuarantee: false,
       hintVerse:
-        'Не по гладильной доске\nЯ дорогу проложу —\nПо волнам твоих кудрей\nРовную тропу вожу.',
+        'Жаром пряди я веду,\nВолны в гладь перевожу.\nУтром зеркало скажи:\n«Гладко! Можно не тужи».',
     },
     {
       name: 'Сумка «матрёшка»',
@@ -52,20 +51,19 @@ export function createSeedPrizes(): Prize[] {
       tier: 'major',
       isGuarantee: false,
       hintVerse:
-        'Через плечо легла ремнём,\nРукам свободу отдаёт.\nИдёт с тобой по всем делам —\nА в брюхе город весь живёт.',
+        'Через плечо ремень легёт,\nРукам свободу отдаёт.\nКлючи, помада, телефон —\nВесь день в одном кармане он.',
     },
     {
       name: 'Сумка розовая cross-body',
       tier: 'major',
       isGuarantee: false,
       hintVerse:
-        'Цвет зари на тонкой лямки,\nЧерез грудь — и в путь лёгкий.\nМаленькая, а вмещает\nДень, ключи и телефончик.',
+        'Розовым ремнём через плечо —\nИ руки свободны ещё.\nВмещает ключи и день крутой\nМаленький спутник городской.',
     },
     {
       name: 'Серьги Dewi «Ирисы»',
       tier: 'major',
       isGuarantee: false,
-      // народная загадка про серьги
       hintVerse:
         'Под лесом, под лесом\nПёстрые колёса висят —\nДевушек красят,\nМолодцев пленят.',
     },
@@ -80,17 +78,9 @@ export function createSeedPrizes(): Prize[] {
 
   const smalls: SeedPrize[] = [
     {
-      name: 'Вощина натуральная для свечей (10 листов)',
-      tier: 'small',
-      isGuarantee: false,
-      hintVerse:
-        'Лист пчелиный, тёплый, тонкий —\nСкрутишь в трубочку руками.\nЗажжёшь — и пахнет улей,\nСловно лето между нами.',
-    },
-    {
       name: 'Набор для ароматических свечей',
       tier: 'small',
       isGuarantee: false,
-      // народная основа + набор «сделай сам»
       hintVerse:
         'Тело снаружи,\nРубашка внутри.\nДарят под праздник,\nЖгут до зари.',
     },
@@ -148,7 +138,7 @@ export function createSeedPrizes(): Prize[] {
       tier: 'small',
       isGuarantee: false,
       hintVerse:
-        'На улицу не ходим\nНи летом, ни зимой.\nЗато без нас ни шагу,\nКогда придёшь домой.\nА сбоку — пятнышки: му-му!',
+        'На улицу не ходим\nНи летом, ни зимой.\nЗато без нас ни шагу,\nКогда придёшь домой.',
     },
     {
       name: 'Шарф TVOE',
@@ -161,8 +151,9 @@ export function createSeedPrizes(): Prize[] {
       name: 'Носки (5 пар цветов + 2 пушистые с мордочками)',
       tier: 'small',
       isGuarantee: false,
+      // вариант B (классика); был «две сестрёнки…»
       hintVerse:
-        'Две сестрёнки, две плетёнки\nИз овечьей шерсти тонкой.\nКак гулять — так надевать,\nЧтоб не мёрзли пять да пять.',
+        'На нос его не надеваем,\nЗачем тогда так называем?!\nНа ноги мы их надеваем —\nКонечно, это …',
     },
     {
       name: 'Крабики и заколки (3 крупных + набор 5 шт)',
@@ -179,16 +170,14 @@ export function createSeedPrizes(): Prize[] {
       tier: 'guarantee',
       isGuarantee: true,
       guaranteeDate: NY_DATE,
-      hintVerse:
-        'Утром щёлк — и аромат\nЛьётся чашкою густой.\nНе турка, не плита:\nЧудо-ящик под водой.',
+      hintVerse: 'С Новым годом!',
     },
     {
       name: 'Ноутбук Lunnen Ground 16',
       tier: 'guarantee',
       isGuarantee: true,
       guaranteeDate: BD_DATE,
-      hintVerse:
-        'Крышка — как книга, экран — окно,\nКлавиши — поле под рукой.\nВесь мир в нём уместился давно —\nА весит — с портфелем домой.',
+      hintVerse: 'С днём рождения!',
     },
   ]
 
