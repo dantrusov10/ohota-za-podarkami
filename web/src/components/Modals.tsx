@@ -200,7 +200,7 @@ export function ResultModal() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.45 }}
                   >
-                    <p className="gift-hint-label">Записка к коробке</p>
+                    <p className="gift-hint-label">Загадка</p>
                     <p className="gift-hint-verse">{verse}</p>
                   </motion.div>
                 )}

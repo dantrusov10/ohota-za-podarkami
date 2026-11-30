@@ -1588,11 +1588,11 @@ button {
 
 .gift-hint-block {
   margin: 0 auto 4px;
-  max-width: 32ch;
+  max-width: 30ch;
   text-align: center;
 }
 .gift-hint-label {
-  margin: 0 0 6px;
+  margin: 0 0 8px;
   font-size: 11px;
   font-weight: 650;
   letter-spacing: 0.14em;
@@ -1602,12 +1602,12 @@ button {
 .gift-hint-verse {
   margin: 0;
   white-space: pre-line;
-  font-family: var(--font-ui);
-  font-size: 15px;
-  line-height: 1.45;
+  font-family: var(--font-display);
+  font-size: 18px;
+  line-height: 1.35;
   font-weight: 500;
-  color: #ffe8c8;
-  font-style: normal;
+  color: #ffd7a8;
+  font-style: italic;
 }
 
 .packaging-pill {

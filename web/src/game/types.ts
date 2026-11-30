@@ -11,7 +11,7 @@ export interface Prize {
   status: PrizeStatus
   isGuarantee: boolean
   guaranteeDate?: string // YYYY-MM-DD
-  /** Короткая записка-намёк при открытии клетки (без прямого названия) */
+  /** Загадка в рифме при открытии клетки (без прямого названия) */
   hintVerse?: string
 }
 
