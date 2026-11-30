@@ -36,6 +36,7 @@ export const PLAYLIST = [
 
 const FALLBACK_MUSIC = ['audio/music-box.wav', 'audio/music.wav', 'audio/ambient.wav'] as const
 const MUSIC_VOL = 0.42
+const LOAD_TIMEOUT_MS = 12000
 
 export function playlistIndexForContestDay(dayIndex0: number): number {
   const n = PLAYLIST.length
@@ -61,6 +62,7 @@ class GameAudio {
   private dayIndex = 0
   private dayKey = ''
   private promoting = false
+  private promoteTries = 0
 
   setDay(isoDate: string, contestDay0 = 0) {
     const nextIdx = playlistIndexForContestDay(contestDay0)
@@ -98,8 +100,13 @@ class GameAudio {
     })
   }
 
+  private wrapIndex(index: number) {
+    const n = PLAYLIST.length
+    return ((index % n) + n) % n
+  }
+
   private getOrCreateTrack(index: number, preload: boolean) {
-    const i = ((index % PLAYLIST.length) + PLAYLIST.length) % PLAYLIST.length
+    const i = this.wrapIndex(index)
     let h = this.cache.get(i)
     if (h) return h
     h = new Howl({
@@ -120,7 +127,13 @@ class GameAudio {
     })
     h.on('loaderror', () => {
       console.warn('track loaderror', PLAYLIST[i])
-      if (this.trackIndex === i) this.playNext()
+      this.cache.delete(i)
+      try {
+        h?.unload()
+      } catch {
+        /* ignore */
+      }
+      if (!this.usingFallback && this.trackIndex === i) this.playNext()
     })
     this.cache.set(i, h)
     return h
@@ -157,6 +170,25 @@ class GameAudio {
     else h.once('load', kick)
   }
 
+  /** Ждём load без гонки: если уже loaded — сразу, иначе once + повторная проверка */
+  private whenLoaded(h: Howl, onOk: () => void, onErr: () => void, timeoutMs = LOAD_TIMEOUT_MS) {
+    let done = false
+    const finish = (fn: () => void) => {
+      if (done) return
+      done = true
+      window.clearTimeout(timer)
+      fn()
+    }
+    const timer = window.setTimeout(() => finish(onErr), timeoutMs)
+    if (h.state() === 'loaded') {
+      finish(onOk)
+      return
+    }
+    h.once('load', () => finish(onOk))
+    h.once('loaderror', () => finish(onErr))
+    if (h.state() === 'loaded') finish(onOk)
+  }
+
   private ensureMusic() {
     if (!this.bed) {
       this.bed = this.makeBed()
@@ -166,23 +198,59 @@ class GameAudio {
         preload: true,
       })
     }
-    if (!this.promoting) {
-      this.promoting = true
-      window.setTimeout(() => this.promoteDayTrack(), 0)
-    }
+    if (this.usingFallback) this.beginPromote()
   }
 
-  /** Подтягиваем только трек дня (+ следующий), bed играет до готовности */
+  private beginPromote() {
+    if (this.promoting) return
+    this.promoting = true
+    window.setTimeout(() => this.promoteDayTrack(), 0)
+  }
+
+  /** Подтягиваем трек дня (+ следующий); bed играет, пока плейлист реально не зазвучит */
   private promoteDayTrack() {
     this.trackIndex = this.dayIndex
+    this.promoteTries = 0
+    this.tryPromoteFrom(this.trackIndex)
+  }
+
+  private tryPromoteFrom(index: number) {
+    if (!this.usingFallback) {
+      this.promoting = false
+      return
+    }
+    if (this.promoteTries >= PLAYLIST.length) {
+      console.warn('playlist unavailable, staying on fallback bed')
+      this.promoting = false
+      return
+    }
+    this.promoteTries += 1
+    this.trackIndex = this.wrapIndex(index)
     const starter = this.getOrCreateTrack(this.trackIndex, true)
-    // prefetch next quietly
     this.getOrCreateTrack(this.trackIndex + 1, true)
 
-    const go = () => {
+    this.whenLoaded(
+      starter,
+      () => this.activatePlaylist(starter),
+      () => {
+        this.cache.delete(this.trackIndex)
+        this.tryPromoteFrom(this.trackIndex + 1)
+      },
+    )
+  }
+
+  private activatePlaylist(track: Howl) {
+    if (!this.enabled) {
+      this.promoting = false
+      return
+    }
+    // даже если ещё не unlocked — помечаем готовность; play дожмём в unlock/startAmbient
+    const prevBed = this.bed
+    this.usingFallback = false
+    this.promoting = false
+
+    const kick = () => {
       if (!this.enabled || !this.unlocked) return
-      const prevBed = this.bed
-      this.usingFallback = false
       try {
         if (prevBed?.playing()) {
           prevBed.fade(prevBed.volume(), 0, 500)
@@ -200,20 +268,10 @@ class GameAudio {
       this.startAmbient()
     }
 
-    if (starter.state() === 'loaded') go()
+    if (this.unlocked) kick()
     else {
-      starter.once('load', go)
-      starter.once('loaderror', () => {
-        // пробуем следующий трек, bed остаётся
-        this.trackIndex = (this.trackIndex + 1) % PLAYLIST.length
-        const alt = this.getOrCreateTrack(this.trackIndex, true)
-        alt.once('load', go)
-        alt.once('loaderror', () => {
-          this.usingFallback = true
-          this.promoting = false
-          if (this.enabled && this.unlocked) this.startAmbient()
-        })
-      })
+      // дождёмся unlock: startAmbient сам возьмёт плейлист
+      void track
     }
   }
 
@@ -239,21 +297,20 @@ class GameAudio {
     } catch {
       /* ignore */
     }
-    this.trackIndex = (this.trackIndex + 1) % PLAYLIST.length
+    this.trackIndex = this.wrapIndex(this.trackIndex + 1)
     const next = this.getOrCreateTrack(this.trackIndex, true)
     this.getOrCreateTrack(this.trackIndex + 1, true)
 
-    const kick = () => {
-      next.volume(0)
-      next.play()
-      this.applyVol(next, this.targetVol, 900)
-      this.scheduleNext(next)
-    }
-    if (next.state() === 'loaded') kick()
-    else {
-      next.once('load', kick)
-      next.once('loaderror', () => this.playNext())
-    }
+    this.whenLoaded(
+      next,
+      () => {
+        next.volume(0)
+        next.play()
+        this.applyVol(next, this.targetVol, 900)
+        this.scheduleNext(next)
+      },
+      () => this.playNext(),
+    )
   }
 
   async unlock() {
@@ -269,8 +326,14 @@ class GameAudio {
     this.unlocked = true
     this.ready = true
     if (this.enabled) {
-      const cur = this.currentHowl()
-      if (!cur?.playing()) this.startAmbient()
+      // если плейлист уже подтянут, пока ждали gesture — включаем его
+      if (!this.usingFallback) this.startAmbient()
+      else {
+        const cur = this.currentHowl()
+        if (!cur?.playing()) this.startAmbient()
+        // повторная попытка promote (если прошлый раз сорвался)
+        this.beginPromote()
+      }
     }
   }
 
@@ -338,11 +401,9 @@ class GameAudio {
     }
 
     const m = this.getOrCreateTrack(this.trackIndex, true)
-    // stop others
     this.cache.forEach((h, i) => {
       if (i !== this.trackIndex && h.playing()) h.stop()
     })
-    this.bed?.stop()
 
     const kick = () => {
       if (!m.playing()) {
@@ -351,6 +412,11 @@ class GameAudio {
       }
       this.applyVol(m, this.targetVol, 700)
       this.scheduleNext(m)
+      try {
+        this.bed?.stop()
+      } catch {
+        /* ignore */
+      }
       if (this.chimeTimer == null) {
         this.chimeTimer = window.setInterval(() => {
           if (!this.enabled || !this.chimes || this.ducked) return
@@ -359,15 +425,23 @@ class GameAudio {
         }, 7200 + Math.random() * 3200)
       }
     }
-    if (m.state() === 'loaded') kick()
-    else {
-      m.once('load', kick)
-      try {
-        m.play()
-      } catch {
-        /* wait */
-      }
-    }
+
+    this.whenLoaded(
+      m,
+      kick,
+      () => {
+        this.usingFallback = true
+        this.promoting = false
+        this.beginPromote()
+        if (this.bed) {
+          if (!this.bed.playing()) {
+            this.bed.volume(0)
+            this.bed.play()
+          }
+          this.applyVol(this.bed, this.targetVol, 280)
+        }
+      },
+    )
   }
 
   stopAmbient() {
