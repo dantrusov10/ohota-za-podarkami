@@ -4,7 +4,10 @@ import { ConfirmModal, GuaranteeModal, ResultModal } from './components/Modals'
 import { MinigameSheet } from './components/minigames/MinigameSheet'
 import { ResultBoundary } from './components/ResultBoundary'
 import { SoundToggle } from './components/SoundToggle'
+import { StagePlayButton } from './components/StagePlayButton'
+import { StagePlayOverlay } from './components/StagePlayOverlay'
 import { GameProvider, useGame } from './game/GameContext'
+import { useStagePlayMode } from './hooks/useStageDirector'
 import { AdminView } from './views/AdminView'
 import { FinaleView } from './views/FinaleView'
 import { HomeView } from './views/HomeView'
@@ -13,6 +16,7 @@ import { isAfterEnd } from './lib/dates'
 
 function Shell() {
   const { view, setView, loading, state, today, clearLastResult } = useGame()
+  const stagePlay = useStagePlayMode()
   const booted = useRef(false)
 
   // Первый заход: админ / песочница мини-игр / поле.
@@ -57,22 +61,28 @@ function Shell() {
 
   return (
     <>
-      <div
-        className={`app-shell${view === 'home' || view === 'minigames' ? ' app-shell-play' : ''}`}
-      >
-        {view === 'home' && <HomeView />}
-        {view === 'admin' && <AdminView />}
-        {view === 'finale' && <FinaleView />}
-        {view === 'minigames' && <MinigamesTestView />}
-      </div>
+      {!stagePlay && (
+        <div
+          className={`app-shell${view === 'home' || view === 'minigames' ? ' app-shell-play' : ''}`}
+        >
+          {view === 'home' && <HomeView />}
+          {view === 'admin' && <AdminView />}
+          {view === 'finale' && <FinaleView />}
+          {view === 'minigames' && <MinigamesTestView />}
+        </div>
+      )}
 
-      {view !== 'admin' && <SoundToggle />}
+      {view !== 'admin' && !stagePlay && <SoundToggle />}
+      {view === 'home' && !stagePlay && <StagePlayButton />}
+      <StagePlayOverlay />
 
-      {view !== 'minigames' && <MinigameSheet />}
-      <ConfirmModal />
-      <ResultBoundary onReset={clearLastResult}>
-        <ResultModal />
-      </ResultBoundary>
+      {!stagePlay && view !== 'minigames' && <MinigameSheet />}
+      {!stagePlay && <ConfirmModal />}
+      {!stagePlay && (
+        <ResultBoundary onReset={clearLastResult}>
+          <ResultModal />
+        </ResultBoundary>
+      )}
       <GuaranteeModal />
     </>
   )

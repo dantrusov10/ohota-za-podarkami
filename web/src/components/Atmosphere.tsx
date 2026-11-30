@@ -25,13 +25,12 @@ export const Atmosphere = memo(function Atmosphere() {
           <AuroraCanvas />
         </SoftBoundary>
       )}
-      {!lite && (
-        <SoftBoundary>
-          <Suspense fallback={null}>
-            <Scene3D />
-          </Suspense>
-        </SoftBoundary>
-      )}
+      {/* 3D всегда — на телефоне облегчённая сцена внутри Scene3D */}
+      <SoftBoundary>
+        <Suspense fallback={null}>
+          <Scene3D />
+        </Suspense>
+      </SoftBoundary>
       <div className="stage-vignette" />
       <div className="stage-frame" />
     </div>

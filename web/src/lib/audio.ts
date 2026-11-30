@@ -6,8 +6,8 @@ function asset(path: string) {
   return `${root}${path}`
 }
 
-/** Public-domain / Archive.org Christmas carols (instrumental) */
-const PLAYLIST = [
+/** Явно новогодние / рождественские инструменталы — плейлист крутится по кругу */
+export const PLAYLIST = [
   'audio/playlist/01-jingle-bells.mp3',
   'audio/playlist/02-oh-tannenbaum.mp3',
   'audio/playlist/03-we-wish-you.mp3',
@@ -16,6 +16,13 @@ const PLAYLIST = [
 
 const FALLBACK_MUSIC = ['audio/music-box.wav', 'audio/music.wav', 'audio/ambient.wav'] as const
 const MUSIC_VOL = 0.42
+
+function dayStartIndex(isoDate: string): number {
+  // Стабильный сдвиг на календарный день → каждый день новая стартовая песня
+  let h = 0
+  for (let i = 0; i < isoDate.length; i++) h = (h * 31 + isoDate.charCodeAt(i)) >>> 0
+  return h % PLAYLIST.length
+}
 
 class GameAudio {
   private unlocked = false
@@ -30,6 +37,19 @@ class GameAudio {
   private nextTimer: number | null = null
   private ducked = false
   private targetVol = MUSIC_VOL
+  private dayIndex = 0
+  private dayKey = ''
+
+  /** Вызвать при смене игрового дня — стартовая песня дня */
+  setDay(isoDate: string) {
+    if (!isoDate || isoDate === this.dayKey) return
+    this.dayKey = isoDate
+    this.dayIndex = dayStartIndex(isoDate)
+    if (!this.usingFallback && this.tracks.length === PLAYLIST.length) {
+      this.trackIndex = this.dayIndex
+      if (this.unlocked && this.enabled) this.startAmbient()
+    }
+  }
 
   private ensureSfx() {
     if (Object.keys(this.sfx).length) return
@@ -91,7 +111,7 @@ class GameAudio {
 
   private ensureMusic() {
     if (this.tracks.length) return
-    // Сначала короткий локальный bed — играет сразу; плейлист подтягиваем следом
+    // Сразу локальный bed — iOS слышит звук в том же жесте
     const bed = this.makeTrack([...FALLBACK_MUSIC], true)
     this.tracks = [bed]
     this.trackIndex = 0
@@ -101,32 +121,26 @@ class GameAudio {
       volume: 0.14,
       preload: true,
     })
-    // Фоном грузим каролы и переключаемся, когда первый готов
     window.setTimeout(() => this.promotePlaylist(), 0)
   }
 
   private promotePlaylist() {
     if (!this.usingFallback) return
-    const first = this.makeTrack([PLAYLIST[0]], false)
-    first.on('end', () => this.playNext())
-    first.on('loaderror', () => {
-      /* остаёмся на music-box bed */
+    const howls = PLAYLIST.map((path) => {
+      const h = this.makeTrack([path], false)
+      h.on('end', () => this.playNext())
+      h.on('loaderror', () => this.playNext())
+      return h
     })
-    first.once('load', () => {
+    const starter = howls[this.dayIndex] ?? howls[0]
+    const go = () => {
       if (!this.usingFallback) return
       const prev = this.currentTrack()
-      const rest = PLAYLIST.slice(1).map((path) => {
-        const h = this.makeTrack([path], false)
-        h.on('end', () => this.playNext())
-        h.on('loaderror', () => this.playNext())
-        return h
-      })
-      first.on('loaderror', () => this.fallbackToMusicBox())
       this.usingFallback = false
-      this.tracks = [first, ...rest]
-      this.trackIndex = 0
+      this.tracks = howls
+      this.trackIndex = this.dayIndex
       try {
-        if (prev && prev !== first) {
+        if (prev && prev !== starter) {
           prev.fade(prev.volume(), 0, 480)
           window.setTimeout(() => {
             try {
@@ -141,7 +155,14 @@ class GameAudio {
         /* ignore */
       }
       if (this.enabled && this.unlocked) this.startAmbient()
-    })
+    }
+    if (starter.state() === 'loaded') go()
+    else {
+      starter.once('load', go)
+      starter.once('loaderror', () => {
+        /* bed остаётся */
+      })
+    }
   }
 
   private fallbackToMusicBox() {
@@ -188,9 +209,13 @@ class GameAudio {
     } catch {
       /* ignore */
     }
+    // Весь плейлист по кругу
     this.trackIndex = (this.trackIndex + 1) % this.tracks.length
     const next = this.currentTrack()
-    if (!next) return
+    if (!next) {
+      this.fallbackToMusicBox()
+      return
+    }
     next.volume(0)
     next.play()
     this.applyVol(next, this.targetVol, 900)
@@ -209,10 +234,8 @@ class GameAudio {
     }
     this.unlocked = true
     this.ready = true
-    if (this.enabled) {
-      // Сразу жмём play в том же user-gesture тике — iOS иначе молчит
-      this.startAmbient()
-    } else Howler.mute(true)
+    if (this.enabled) this.startAmbient()
+    else Howler.mute(true)
   }
 
   setEnabled(on: boolean) {
@@ -223,7 +246,6 @@ class GameAudio {
     else this.startAmbient()
   }
 
-  /** Soft-mute bed music (rhythm / focus minigames) */
   duckMusic(on: boolean) {
     this.ducked = on
     const m = this.currentTrack()
@@ -277,7 +299,6 @@ class GameAudio {
         m.volume(0)
         m.play()
       }
-      // Короткий fade — на телефоне «тишина» после тапа бесит
       this.applyVol(m, this.targetVol, this.usingFallback ? 280 : 700)
       this.scheduleNext(m)
       if (this.chimeTimer == null && !this.usingFallback) {
@@ -291,11 +312,10 @@ class GameAudio {
     if (m.state() === 'loaded') kick()
     else {
       m.once('load', kick)
-      // html5 иногда уже играет buffer — пробуем сразу
       try {
         m.play()
       } catch {
-        /* wait for load */
+        /* wait */
       }
     }
   }
@@ -321,6 +341,11 @@ class GameAudio {
 
   get isReady() {
     return this.ready
+  }
+
+  get currentTrackLabel() {
+    if (this.usingFallback) return 'music-box'
+    return PLAYLIST[this.trackIndex] ?? ''
   }
 }
 

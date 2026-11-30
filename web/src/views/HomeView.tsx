@@ -4,6 +4,7 @@ import { Garland } from '../components/Garland'
 import { useGame } from '../game/GameContext'
 import { getMinigameIdForDate, MINIGAME_META } from '../game/minigames'
 import { dayIndex, formatRuDateFull, isAfterEnd, isBeforeStart, totalDays } from '../lib/dates'
+import { stageDirector } from '../lib/stageDirector'
 
 export function HomeView() {
   const {
@@ -43,13 +44,13 @@ export function HomeView() {
     chip = ''
   } else if (state.config.debugDate) {
     if (!canShoot) {
-      statusText = `Тест · ${state.config.debugDate} · день закрыт (админ: следующий день)`
+      statusText = `Тест · ${state.config.debugDate} · день закрыт`
       chip = 'done'
     } else if (!minigamePassed) {
-      statusText = `Тест · ${state.config.debugDate} · сначала чудо дня`
+      statusText = `Тест · сначала чудо дня`
       chip = 'ready'
     } else {
-      statusText = `Тест · ${state.config.debugDate} · 1 выстрел как в бою`
+      statusText = `Тест · 1 выстрел`
       chip = 'ready'
     }
   } else if (before) {
@@ -59,17 +60,17 @@ export function HomeView() {
     statusText = 'Сезон охоты завершён'
     chip = 'done'
   } else if (!canShoot) {
-    statusText = 'Выстрел на сегодня использован. До завтра'
+    statusText = 'Выстрел на сегодня использован'
     chip = 'done'
   } else if (holidayPrize) {
     statusText = isNy
-      ? 'Новый год: любое поле = праздничный подарок'
+      ? 'Новый год: любое поле = подарок'
       : isBd
-        ? 'День рождения: любое поле = праздничный подарок'
-        : 'Праздник: любое поле = особый подарок'
+        ? 'День рождения: любое поле = подарок'
+        : 'Праздник: особое поле'
     chip = 'ready'
   } else if (shotsLeft > 1) {
-    statusText = `Доступно выстрелов сегодня: ${shotsLeft}`
+    statusText = `Выстрелов сегодня: ${shotsLeft}`
   }
 
   const openAdminSecret = () => {
@@ -93,7 +94,7 @@ export function HomeView() {
 
   return (
     <div className="stack home-festive">
-      <header onClick={openAdminSecret} style={{ cursor: 'default', userSelect: 'none' }}>
+      <header className="home-header" onClick={openAdminSecret} style={{ cursor: 'default', userSelect: 'none' }}>
         <p className="kicker kicker-glow">Для {state.config.playerName} · Новый год</p>
         <h1 className="display hero-title">{state.config.title}</h1>
         <p className="hero-sub muted">
@@ -103,32 +104,34 @@ export function HomeView() {
         </p>
       </header>
 
-      <div className="card card-festive">
+      <div className="card card-festive home-toolbar">
         <Garland lit={lit} total={total} />
-        <div style={{ marginTop: 10 }}>
+        <div className="home-toolbar-row">
           <span className={`status-chip ${chip}`}>{statusText}</span>
+          <div className="home-toolbar-actions">
+            {!before && !after && state.config.setupComplete && (
+              <button
+                type="button"
+                className={`btn ${minigamePassed ? 'btn-ghost' : 'btn-primary'} mg-banner`}
+                onClick={openMinigame}
+                disabled={minigamePassed}
+              >
+                {minigamePassed ? `Чудо ✓` : `▶ Чудо · ${mgMeta.title}`}
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-ghost home-stage-link"
+              onClick={() => stageDirector.setPlayMode(true)}
+            >
+              Фон ❄
+            </button>
+          </div>
         </div>
-        {!before && !after && state.config.setupComplete && (
-          <button
-            type="button"
-            className={`btn ${minigamePassed ? 'btn-ghost' : 'btn-primary'} mg-banner`}
-            onClick={openMinigame}
-            disabled={minigamePassed}
-          >
-            {minigamePassed
-              ? `Чудо дня ✓ · ${mgMeta.title}`
-              : `▶ Сначала чудо дня · ${mgMeta.title}`}
-          </button>
-        )}
-        {!minigamePassed && !before && !after && canShoot && (
-          <p className="muted hero-sub" style={{ marginTop: 8, textAlign: 'center' }}>
-            Поле откроется после мини-игры
-          </p>
-        )}
-        <div className="stats-row">
+        <div className="stats-row stats-row-compact">
           <div className="stat">
             <b>{s.hits}</b>
-            <span>попадания</span>
+            <span>удар</span>
           </div>
           <div className="stat">
             <b>{s.misses}</b>

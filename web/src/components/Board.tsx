@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { COLS, ROWS } from '../game/types'
 import { useGame } from '../game/GameContext'
+import { stageDirector } from '../lib/stageDirector'
 import { MarkGift, MarkMiss } from './Icons'
 
 export function Board() {
@@ -24,6 +25,8 @@ export function Board() {
   }
 
   const onCellClick = (coordinate: string, revealed: boolean) => {
+    // Фон реагирует на любой тап по клетке
+    stageDirector.seekFromCell(coordinate)
     if (revealed) {
       flash('Это поле уже открыто')
       return

@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -154,6 +155,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     gameAudio.setEnabled(state.config.soundEnabled)
   }, [state.config.soundEnabled])
+
+  useLayoutEffect(() => {
+    gameAudio.setDay(today)
+  }, [today])
 
   useEffect(() => {
     const unlock = () => {
