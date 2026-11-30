@@ -165,15 +165,18 @@ function SantaFlyby() {
   // сани смотрят носом в локальный +Z; курс полёта +X → yaw = −π/2
   const FACE_YAW = -Math.PI / 2
 
+  // старт уже в кадре (камера ~±2.2), без «подлёта» из-за края
+  const START_X = -2.05
+  const SPAN_X = 5.3
+
   const startFlight = (t: number, force = false) => {
     if (!ref.current) return
     if (flying.current && !force) return
     flying.current = true
     t0.current = t
-    duration.current = 6.5 + Math.random() * 1.5
+    duration.current = 5.2 + Math.random() * 1.0
     ref.current.visible = true
-    // старт у левого края — сразу в кадре
-    ref.current.position.set(-3.6, 1.25, -0.85)
+    ref.current.position.set(START_X, 1.35, -0.85)
     ref.current.rotation.set(0.06, FACE_YAW, 0.02)
     ref.current.scale.setScalar(0.48)
   }
@@ -204,9 +207,9 @@ function SantaFlyby() {
       ref.current.visible = false
       return
     }
-    const x = -3.6 + u * 7.4
-    const y = 1.3 + Math.sin(u * Math.PI) * 0.28 + Math.sin(t * 2) * 0.02
-    const z = -0.85 + Math.sin(u * Math.PI) * 0.12
+    const x = START_X + u * SPAN_X
+    const y = 1.35 + Math.sin(u * Math.PI) * 0.22 + Math.sin(t * 2) * 0.02
+    const z = -0.85 + Math.sin(u * Math.PI) * 0.1
     ref.current.position.set(x, y, z)
     ref.current.rotation.set(0.05 + Math.sin(t * 1.8) * 0.02, FACE_YAW, 0.03 + Math.sin(t * 2.6) * 0.025)
   })
@@ -216,12 +219,13 @@ function SantaFlyby() {
       <Suspense fallback={null}>
         {/*
           После yaw=π у саней «нос» смотрит в −Z родителя (= курс +X).
-          Олени ещё дальше в −Z — впереди упряжки. Дед Мороз сидит в санях.
+          Олени ещё дальше в −Z — впереди упряжки.
+          Дед Мороз: модель ~1.8м, сани ~2.2м — scale/посадка так, чтобы торчал над бортом.
         */}
         <Model path="reindeer.glb" scale={0.5} position={[0.1, 0, -1.55]} rotation={[0, Math.PI, 0]} />
         <Model path="reindeer.glb" scale={0.5} position={[-0.1, 0, -1.05]} rotation={[0, Math.PI, 0]} />
         <Model path="santa-sleigh.glb" scale={0.52} position={[0, 0.02, 0.05]} rotation={[0, Math.PI, 0]} />
-        <Model path="santa.glb" scale={0.26} position={[0, 0.12, 0.12]} rotation={[0.2, Math.PI, 0]} />
+        <Model path="santa.glb" scale={0.55} position={[0, 0.48, 0.32]} rotation={[0.15, Math.PI, 0]} />
       </Suspense>
     </group>
   )
