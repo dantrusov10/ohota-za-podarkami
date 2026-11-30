@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import { gameAudio } from '../lib/audio'
-import { isValidISODate, moscowDate, shiftISODate } from '../lib/dates'
+import { dayIndex, isValidISODate, moscowDate, shiftISODate } from '../lib/dates'
 import { hashPin, verifyPin } from '../lib/hash'
 import { exportState, importState, loadState, saveState } from '../lib/storage'
 import { pullRemoteState, pushRemoteState, supabaseEnabled } from '../lib/supabase'
@@ -157,8 +157,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, [state.config.soundEnabled])
 
   useLayoutEffect(() => {
-    gameAudio.setDay(today)
-  }, [today])
+    const contestDay0 = Math.max(0, dayIndex(today, state.config.startDate) - 1)
+    gameAudio.setDay(today, contestDay0)
+  }, [today, state.config.startDate])
 
   useEffect(() => {
     const unlock = () => {

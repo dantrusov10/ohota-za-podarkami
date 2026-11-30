@@ -1,22 +1,31 @@
 type Listener = () => void
 
-export type StageHero = 'snowman' | 'reindeer'
+export type StageHeroKind = 'snowman' | 'reindeer'
+
+export type StageHeroInstance = {
+  id: number
+  kind: StageHeroKind
+}
 
 export type StageSeek = {
   id: number
   x: number
   z: number
-  hero: StageHero
   at: number
 }
 
-/** Общий дирижёр сцены: тапы → герои бегут */
+/** Общий дирижёр сцены: тапы → герои бегут, снег вспыхивает */
 class StageDirector {
   playMode = false
   seek: StageSeek | null = null
-  private seq = 0
+  snowBurstUntil = 0
+  heroes: StageHeroInstance[] = [
+    { id: 1, kind: 'snowman' },
+    { id: 2, kind: 'reindeer' },
+  ]
+  private seq = 2
+  private seekSeq = 0
   private listeners = new Set<Listener>()
-  private heroTurn: StageHero = 'snowman'
 
   subscribe(fn: Listener): () => void {
     this.listeners.add(fn)
@@ -40,31 +49,47 @@ class StageDirector {
     this.setPlayMode(!this.playMode)
   }
 
-  /** Экран → примерные координаты земли под камерой [0, 2.05, 5.4] */
+  addHero(kind: StageHeroKind) {
+    if (this.heroes.length >= 12) return
+    this.seq += 1
+    this.heroes = [...this.heroes, { id: this.seq, kind }]
+    this.notify()
+  }
+
+  snowIntensity(now = Date.now()) {
+    const left = this.snowBurstUntil - now
+    if (left <= 0) return 0
+    return Math.min(1, left / 2200)
+  }
+
+  burstSnow(ms = 2600) {
+    this.snowBurstUntil = Math.max(this.snowBurstUntil, Date.now() + ms)
+    this.notify()
+  }
+
   screenToGround(clientX: number, clientY: number) {
     const w = window.innerWidth || 1
     const h = window.innerHeight || 1
     const nx = (clientX / w) * 2 - 1
     const ny = (clientY / h) * 2 - 1
-    const x = Math.max(-2.35, Math.min(2.35, nx * 2.55))
-    const z = Math.max(-1.75, Math.min(1.85, -ny * 1.95 + 0.35))
+    const x = Math.max(-2.2, Math.min(2.2, nx * 2.35))
+    const z = Math.max(-1.55, Math.min(1.7, -ny * 1.75 + 0.25))
     return { x, z }
   }
 
-  /** Клетка поля A1–G4 → точка на переднем плане сцены */
   cellToGround(coordinate: string) {
-    const col = coordinate.charCodeAt(0) - 65 // A=0
+    const col = coordinate.charCodeAt(0) - 65
     const row = Number(coordinate.slice(1)) - 1
-    const x = -1.9 + (col / 6) * 3.8
-    const z = 1.55 - (row / 3) * 1.35
+    const x = -1.75 + (col / 6) * 3.5
+    const z = 1.4 - (row / 3) * 1.2
     return { x, z }
   }
 
-  seekTo(x: number, z: number, hero?: StageHero) {
-    const who = hero ?? this.heroTurn
-    this.heroTurn = who === 'snowman' ? 'reindeer' : 'snowman'
-    this.seq += 1
-    this.seek = { id: this.seq, x, z, hero: who, at: Date.now() }
+  /** Все герои бегут в точку + снег гуще */
+  seekTo(x: number, z: number) {
+    this.seekSeq += 1
+    this.seek = { id: this.seekSeq, x, z, at: Date.now() }
+    this.burstSnow(2800)
     this.notify()
   }
 

@@ -1,10 +1,14 @@
 import { gameAudio } from '../lib/audio'
 import { stageDirector } from '../lib/stageDirector'
-import { useStagePlayMode } from '../hooks/useStageDirector'
+import { useStageHeroes, useStagePlayMode } from '../hooks/useStageDirector'
 
 export function StagePlayOverlay() {
   const play = useStagePlayMode()
+  const heroes = useStageHeroes()
   if (!play) return null
+
+  const snowmen = heroes.filter((h) => h.kind === 'snowman').length
+  const deer = heroes.filter((h) => h.kind === 'reindeer').length
 
   return (
     <div
@@ -17,7 +21,31 @@ export function StagePlayOverlay() {
       }}
     >
       <div className="stage-play-hud">
-        <p className="stage-play-hint">Тапни — снеговик или олень прибегут</p>
+        <p className="stage-play-hint">Тапни — все герои бегут, снег густеет</p>
+        <div className="stage-play-actions">
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={(e) => {
+              e.stopPropagation()
+              stageDirector.addHero('snowman')
+              gameAudio.playSelect()
+            }}
+          >
+            + Снеговик ({snowmen})
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={(e) => {
+              e.stopPropagation()
+              stageDirector.addHero('reindeer')
+              gameAudio.playSelect()
+            }}
+          >
+            + Олень ({deer})
+          </button>
+        </div>
         <button
           type="button"
           className="btn btn-primary stage-play-exit"

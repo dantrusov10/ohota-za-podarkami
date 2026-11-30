@@ -1,5 +1,5 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
-import { stageDirector, type StageSeek } from '../lib/stageDirector'
+import { useSyncExternalStore } from 'react'
+import { stageDirector, type StageHeroInstance, type StageSeek } from '../lib/stageDirector'
 
 function subscribe(cb: () => void) {
   return stageDirector.subscribe(cb)
@@ -21,9 +21,10 @@ export function useStageSeek(): StageSeek | null {
   )
 }
 
-/** Для R3F внутрихуков React 18 sync store */
-export function useStageSeekVersion() {
-  const [v, setV] = useState(0)
-  useEffect(() => stageDirector.subscribe(() => setV((n) => n + 1)), [])
-  return v
+export function useStageHeroes(): StageHeroInstance[] {
+  return useSyncExternalStore(
+    subscribe,
+    () => stageDirector.heroes,
+    () => stageDirector.heroes,
+  )
 }

@@ -1,4 +1,12 @@
-music.mp3 — "Afterglow Vast" by AERIS MUSIC — CC0 1.0
-https://github.com/farmmer938-lgtm/aeris-cc0-music
-
 SFX wav files — original, generated for this project.
+
+music-box / music.wav / ambient — local bed fallback.
+
+Playlist (public-domain / free Christmas instrumental):
+01–04 — existing carol set for the game
+05–17 — Christmas Organ & Chimes (The Magic Fingers Of Merlin / Jonathan Wilson), Internet Archive
+      https://archive.org/details/lp_christmas-organ-chimes_the-magic-fingers-of-merlin-jonathan-wi
+18 — Silent Night cathedral variant, Internet Archive OMR folk-songs
+      https://archive.org/details/140folksongsrote00unse.054.omr
+19 — music-festive.mp3 (project bed)
+20 — music-warm.mp3 / AERIS-related festive bed (see prior credits)

@@ -1911,6 +1911,23 @@ button {
   min-width: 220px;
 }
 
+.stage-play-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  pointer-events: auto;
+}
+
+.stage-play-actions .btn {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 13px;
+  background: rgba(20, 10, 30, 0.72);
+  border: 1px solid rgba(158, 201, 255, 0.35);
+  color: #e8f6ff;
+}
+
 html.stage-play-mode .stage-vignette {
   background:
     radial-gradient(ellipse at 50% 40%, transparent 55%, rgba(8, 3, 16, 0.22) 100%),
@@ -1954,19 +1971,23 @@ html.stage-play-mode .stage-vignette {
   .app-shell {
     width: 100%;
     max-width: none;
-    padding: 8px 6px calc(10px + env(safe-area-inset-bottom, 0px));
+    padding: 6px 0 calc(8px + env(safe-area-inset-bottom, 0px));
   }
 
   .app-shell-play {
-    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
   }
 
   .home-festive {
-    gap: 8px;
+    gap: 6px;
+  }
+
+  .home-header {
+    padding: 0 12px;
   }
 
   .home-header .hero-title {
-    font-size: clamp(24px, 7vw, 32px);
+    font-size: clamp(22px, 6.5vw, 30px);
     margin: 0 0 2px;
     filter: drop-shadow(0 4px 14px rgba(255, 122, 110, 0.22));
   }
@@ -1981,8 +2002,9 @@ html.stage-play-mode .stage-vignette {
   }
 
   .home-toolbar {
-    padding: 8px 10px 8px;
-    border-radius: 18px;
+    margin: 0 8px;
+    padding: 6px 8px 6px;
+    border-radius: 16px;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     background:
@@ -1991,48 +2013,56 @@ html.stage-play-mode .stage-vignette {
   }
 
   .home-toolbar .garland {
-    transform: scaleY(0.85);
+    transform: scaleY(0.8);
     transform-origin: top center;
   }
 
   .home-toolbar-row {
-    margin-top: 6px;
+    margin-top: 4px;
   }
 
   .home-toolbar .status-chip {
     font-size: 11px;
-    padding: 6px 10px;
+    padding: 5px 8px;
+  }
+
+  .home-toolbar .mg-banner,
+  .home-stage-link {
+    min-height: 38px;
+    font-size: 12px;
   }
 
   .stats-row-compact {
     gap: 4px;
-    margin-top: 6px;
+    margin-top: 4px;
   }
 
   .stats-row-compact .stat {
-    padding: 6px 2px;
-    border-radius: 10px;
+    padding: 4px 2px;
+    border-radius: 8px;
     background: rgba(0, 0, 0, 0.14);
   }
 
   .stats-row-compact .stat b {
-    font-size: 15px;
+    font-size: 14px;
   }
 
-  /* Поле — почти на всю ширину экрана, крупные клетки */
+  /* Поле edge-to-edge — клетки максимально крупные */
   .board-wrap {
-    margin: 0 -2px;
-    width: calc(100% + 4px);
-    padding: 10px 4px 8px;
-    border-radius: 18px;
+    width: 100vw;
+    margin-left: calc(50% - 50vw);
+    margin-right: calc(50% - 50vw);
+    margin-top: 0;
+    padding: 8px 2px 6px;
+    border-radius: 0;
+    border-left: none;
+    border-right: none;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     background:
-      linear-gradient(160deg, rgba(255, 246, 236, 0.1), rgba(30, 12, 40, 0.34)),
-      radial-gradient(circle at 50% 0%, rgba(255, 200, 87, 0.14), transparent 55%);
-    box-shadow:
-      0 16px 36px rgba(0, 0, 0, 0.28),
-      inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      linear-gradient(160deg, rgba(255, 246, 236, 0.12), rgba(30, 12, 40, 0.4)),
+      radial-gradient(circle at 50% 0%, rgba(255, 200, 87, 0.16), transparent 55%);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3);
   }
 
   .board-holly {
@@ -2040,32 +2070,35 @@ html.stage-play-mode .stage-vignette {
   }
 
   .board-grid {
-    gap: clamp(4px, 1.4vw, 8px);
-    grid-template-columns: 14px repeat(7, minmax(0, 1fr));
+    gap: 3px;
+    width: 100%;
+    grid-template-columns: 11px repeat(7, minmax(0, 1fr));
   }
 
   .board-corner,
   .board-col,
   .board-row {
-    font-size: 10px;
+    font-size: 9px;
   }
 
   .cell {
-    border-radius: clamp(10px, 2.8vw, 14px);
-    min-height: 0;
+    border-radius: 11px;
+    min-height: clamp(48px, 13.2vw, 64px);
+    aspect-ratio: 1;
+    width: 100%;
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      inset 0 1px 0 rgba(255, 255, 255, 0.28),
       inset 0 -6px 12px rgba(0, 0, 0, 0.22),
-      0 6px 14px rgba(0, 0, 0, 0.22);
+      0 6px 14px rgba(0, 0, 0, 0.25);
   }
 
   .cell-coord {
-    font-size: clamp(13px, 3.8vw, 17px);
+    font-size: clamp(14px, 4.2vw, 18px);
   }
 
   .seal {
-    width: 16%;
-    height: 16%;
+    width: 15%;
+    height: 15%;
   }
 
   .cell-twinkle,
@@ -2075,8 +2108,8 @@ html.stage-play-mode .stage-vignette {
 
   .mark-gift,
   .mark-miss {
-    width: 64%;
-    height: 64%;
+    width: 66%;
+    height: 66%;
   }
 
   .sound-toggle {

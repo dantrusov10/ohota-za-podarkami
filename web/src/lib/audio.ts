@@ -6,22 +6,42 @@ function asset(path: string) {
   return `${root}${path}`
 }
 
-/** Явно новогодние / рождественские инструменталы — плейлист крутится по кругу */
+/**
+ * Новогодние / рождественские инструменталы.
+ * Стартовый трек = день конкурса % length, дальше по кругу всю сессию.
+ */
 export const PLAYLIST = [
   'audio/playlist/01-jingle-bells.mp3',
   'audio/playlist/02-oh-tannenbaum.mp3',
   'audio/playlist/03-we-wish-you.mp3',
   'audio/playlist/04-joy-to-world.mp3',
+  'audio/playlist/05-come-all-ye-faithful.mp3',
+  'audio/playlist/06-we-three-kings.mp3',
+  'audio/playlist/07-o-holy-night.mp3',
+  'audio/playlist/08-hark-herald.mp3',
+  'audio/playlist/09-deck-the-halls.mp3',
+  'audio/playlist/10-god-rest-ye.mp3',
+  'audio/playlist/11-silent-night.mp3',
+  'audio/playlist/12-what-child.mp3',
+  'audio/playlist/13-away-in-manger.mp3',
+  'audio/playlist/14-little-town.mp3',
+  'audio/playlist/15-good-king.mp3',
+  'audio/playlist/16-midnight-clear.mp3',
+  'audio/playlist/17-first-noel.mp3',
+  'audio/playlist/18-silent-night-cathedral.mp3',
+  'audio/playlist/19-festive-bed.mp3',
+  'audio/playlist/20-warm-bed.mp3',
 ] as const
 
 const FALLBACK_MUSIC = ['audio/music-box.wav', 'audio/music.wav', 'audio/ambient.wav'] as const
 const MUSIC_VOL = 0.42
 
-function dayStartIndex(isoDate: string): number {
-  // Стабильный сдвиг на календарный день → каждый день новая стартовая песня
-  let h = 0
-  for (let i = 0; i < isoDate.length; i++) h = (h * 31 + isoDate.charCodeAt(i)) >>> 0
-  return h % PLAYLIST.length
+/** День конкурса 0..N → стартовый трек */
+export function playlistIndexForContestDay(dayIndex0: number): number {
+  const n = PLAYLIST.length
+  if (n <= 0) return 0
+  const d = Number.isFinite(dayIndex0) ? Math.max(0, Math.floor(dayIndex0)) : 0
+  return d % n
 }
 
 class GameAudio {
@@ -40,11 +60,13 @@ class GameAudio {
   private dayIndex = 0
   private dayKey = ''
 
-  /** Вызвать при смене игрового дня — стартовая песня дня */
-  setDay(isoDate: string) {
-    if (!isoDate || isoDate === this.dayKey) return
+  /** isoDate + contestDay0 (0 = первый день сезона) */
+  setDay(isoDate: string, contestDay0 = 0) {
+    const nextIdx = playlistIndexForContestDay(contestDay0)
+    const dayChanged = isoDate !== this.dayKey
     this.dayKey = isoDate
-    this.dayIndex = dayStartIndex(isoDate)
+    this.dayIndex = nextIdx
+    if (!dayChanged) return
     if (!this.usingFallback && this.tracks.length === PLAYLIST.length) {
       this.trackIndex = this.dayIndex
       if (this.unlocked && this.enabled) this.startAmbient()
@@ -89,7 +111,6 @@ class GameAudio {
     }
   }
 
-  /** Backup for html5: Howler sometimes skips the `end` event in a long-lived tab */
   private scheduleNext(h: Howl) {
     this.clearNextTimer()
     if (this.usingFallback) return
@@ -111,7 +132,6 @@ class GameAudio {
 
   private ensureMusic() {
     if (this.tracks.length) return
-    // Сразу локальный bed — iOS слышит звук в том же жесте
     const bed = this.makeTrack([...FALLBACK_MUSIC], true)
     this.tracks = [bed]
     this.trackIndex = 0
@@ -160,7 +180,7 @@ class GameAudio {
     else {
       starter.once('load', go)
       starter.once('loaderror', () => {
-        /* bed остаётся */
+        /* bed */
       })
     }
   }
@@ -209,7 +229,6 @@ class GameAudio {
     } catch {
       /* ignore */
     }
-    // Весь плейлист по кругу
     this.trackIndex = (this.trackIndex + 1) % this.tracks.length
     const next = this.currentTrack()
     if (!next) {
@@ -341,11 +360,6 @@ class GameAudio {
 
   get isReady() {
     return this.ready
-  }
-
-  get currentTrackLabel() {
-    if (this.usingFallback) return 'music-box'
-    return PLAYLIST[this.trackIndex] ?? ''
   }
 }
 

@@ -37,17 +37,17 @@ export function HomeView() {
   const isNy = holidayPrize?.guaranteeDate?.endsWith('01-01')
   const isBd = holidayPrize?.guaranteeDate?.endsWith('01-08')
 
-  let statusText = 'Выбери поле и открой клетку'
+  let statusText = 'Выбери поле'
   let chip = 'ready'
   if (!state.config.setupComplete) {
-    statusText = 'Игра ещё не запущена — зайди в админку'
+    statusText = 'Игра не запущена'
     chip = ''
   } else if (state.config.debugDate) {
     if (!canShoot) {
-      statusText = `Тест · ${state.config.debugDate} · день закрыт`
+      statusText = `Тест · день закрыт`
       chip = 'done'
     } else if (!minigamePassed) {
-      statusText = `Тест · сначала чудо дня`
+      statusText = `Тест · чудо дня`
       chip = 'ready'
     } else {
       statusText = `Тест · 1 выстрел`
@@ -57,20 +57,16 @@ export function HomeView() {
     statusText = `Старт ${formatRuDateFull(state.config.startDate)}`
     chip = ''
   } else if (after) {
-    statusText = 'Сезон охоты завершён'
+    statusText = 'Сезон завершён'
     chip = 'done'
   } else if (!canShoot) {
-    statusText = 'Выстрел на сегодня использован'
+    statusText = 'Выстрел использован'
     chip = 'done'
   } else if (holidayPrize) {
-    statusText = isNy
-      ? 'Новый год: любое поле = подарок'
-      : isBd
-        ? 'День рождения: любое поле = подарок'
-        : 'Праздник: особое поле'
+    statusText = isNy ? 'Новый год!' : isBd ? 'День рождения!' : 'Праздник'
     chip = 'ready'
   } else if (shotsLeft > 1) {
-    statusText = `Выстрелов сегодня: ${shotsLeft}`
+    statusText = `Выстрелов: ${shotsLeft}`
   }
 
   const openAdminSecret = () => {
@@ -95,14 +91,17 @@ export function HomeView() {
   return (
     <div className="stack home-festive">
       <header className="home-header" onClick={openAdminSecret} style={{ cursor: 'default', userSelect: 'none' }}>
-        <p className="kicker kicker-glow">Для {state.config.playerName} · Новый год</p>
+        <p className="kicker kicker-glow">Для {state.config.playerName}</p>
         <h1 className="display hero-title">{state.config.title}</h1>
         <p className="hero-sub muted">
           {formatRuDateFull(today)}
-          {!before && !after ? ` · День ${Math.max(day, 1)} из ${total}` : ''}
-          {streak > 0 ? ` · Серия ${streak}` : ''}
+          {!before && !after ? ` · ${Math.max(day, 1)}/${total}` : ''}
+          {streak > 0 ? ` · серия ${streak}` : ''}
         </p>
       </header>
+
+      {/* Поле — главный акцент, особенно на телефоне */}
+      <Board />
 
       <div className="card card-festive home-toolbar">
         <Garland lit={lit} total={total} />
@@ -116,7 +115,7 @@ export function HomeView() {
                 onClick={openMinigame}
                 disabled={minigamePassed}
               >
-                {minigamePassed ? `Чудо ✓` : `▶ Чудо · ${mgMeta.title}`}
+                {minigamePassed ? `Чудо ✓` : `▶ ${mgMeta.title}`}
               </button>
             )}
             <button
@@ -147,8 +146,6 @@ export function HomeView() {
           </div>
         </div>
       </div>
-
-      <Board />
     </div>
   )
 }
