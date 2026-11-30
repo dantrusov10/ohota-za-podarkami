@@ -8,7 +8,11 @@ import { COLS, ROWS, type Cell, type GameConfig, type GameState, type Prize } fr
 import { moscowDate } from '../lib/dates'
 
 function uid(prefix: string): string {
-  return `${prefix}-${crypto.randomUUID().slice(0, 8)}`
+  try {
+    return `${prefix}-${crypto.randomUUID().slice(0, 8)}`
+  } catch {
+    return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+  }
 }
 
 function shuffle<T>(arr: T[]): T[] {
@@ -140,12 +144,14 @@ export function shootBlockReason(state: GameState, today = moscowDate()): string
  * Содержимое клетки переносится на другую закрытую — баланс поля сохраняется.
  */
 export function revealCell(state: GameState, coordinate: string, today = moscowDate()): GameState {
+  const cell = state.cells.find((c) => c.coordinate === coordinate)
+  if (!cell) {
+    throw new Error('Клетка недоступна')
+  }
+  // Идемпотентно: повторный вызов (StrictMode / двойной тап) не должен валить UI
+  if (cell.isRevealed) return state
   if (!canShootToday(state, today)) {
     throw new Error('Сегодня выстрел уже использован или день недоступен')
-  }
-  const cell = state.cells.find((c) => c.coordinate === coordinate)
-  if (!cell || cell.isRevealed) {
-    throw new Error('Клетка недоступна')
   }
 
   const holiday = getGuaranteeForDate(state, today)

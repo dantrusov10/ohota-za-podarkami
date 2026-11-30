@@ -10,6 +10,10 @@ export class ErrorBoundary extends Component<Props, State> {
     return { error }
   }
 
+  componentDidCatch(error: Error, info: { componentStack?: string }) {
+    console.error('UI crash', error, info.componentStack)
+  }
+
   render() {
     if (this.state.error) {
       return (

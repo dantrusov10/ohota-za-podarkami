@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Atmosphere } from './components/Atmosphere'
 import { ConfirmModal, GuaranteeModal, ResultModal } from './components/Modals'
 import { MinigameSheet } from './components/minigames/MinigameSheet'
+import { ResultBoundary } from './components/ResultBoundary'
 import { SoundToggle } from './components/SoundToggle'
 import { GameProvider, useGame } from './game/GameContext'
 import { AdminView } from './views/AdminView'
@@ -11,7 +12,7 @@ import { MinigamesTestView } from './views/MinigamesTestView'
 import { isAfterEnd } from './lib/dates'
 
 function Shell() {
-  const { view, setView, loading, state, today } = useGame()
+  const { view, setView, loading, state, today, clearLastResult } = useGame()
   const booted = useRef(false)
 
   // Первый заход: админ / песочница мини-игр / поле.
@@ -73,7 +74,9 @@ function Shell() {
 
       {view !== 'minigames' && <MinigameSheet />}
       <ConfirmModal />
-      <ResultModal />
+      <ResultBoundary onReset={clearLastResult}>
+        <ResultModal />
+      </ResultBoundary>
       <GuaranteeModal />
     </>
   )

@@ -20,20 +20,7 @@ function ResultSheet({
 }
 
 function SnowBurst() {
-  return (
-    <div className="modal-snow" aria-hidden>
-      {Array.from({ length: 22 }, (_, i) => (
-        <motion.span
-          key={i}
-          className="modal-snowflake"
-          style={{ left: `${(i * 17) % 100}%` }}
-          initial={{ y: -20, opacity: 0 }}
-          animate={{ y: [0, 120 + (i % 5) * 20], opacity: [0, 1, 0], rotate: 200 }}
-          transition={{ duration: 1.6 + (i % 4) * 0.2, delay: i * 0.04, ease: 'easeOut' }}
-        />
-      ))}
-    </div>
-  )
+  return <div className="modal-snow modal-snow-static" aria-hidden />
 }
 
 export function ConfirmModal() {
@@ -92,8 +79,8 @@ export function ConfirmModal() {
                 }}
                 transition={{ duration: 2.2, repeat: Infinity }}
                 onClick={() => {
-                  const cell = confirmShot()
-                  if (cell?.outcome === 'hit') fireHitConfetti()
+                  // confetti только в ResultModal — иначе двойной вызов + гонка со StrictMode
+                  confirmShot()
                 }}
               >
                 {isHoliday ? 'Открыть праздник' : 'Открыть подарок'}

@@ -116,8 +116,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const persistWith = useCallback((fn: (prev: GameState) => GameState) => {
     setState((prev) => {
       const next = fn(prev)
-      saveState(next)
-      void pushRemoteState(next)
+      // Side-effects после чистого расчёта; при StrictMode двойной invoke
+      // не пишем один и тот же next дважды подряд зря
+      if (next !== prev) {
+        saveState(next)
+        void pushRemoteState(next)
+      }
       return next
     })
   }, [])
@@ -270,14 +274,23 @@ export function GameProvider({ children }: { children: ReactNode }) {
         if (!cellOut) return null
         setLastResult(cellOut)
         setSelected(null)
-        gameAudio.playOpen()
-        window.setTimeout(() => {
-          if (prizeOut?.isGuarantee) gameAudio.playGuarantee()
-          else if (cellOut?.outcome === 'hit') gameAudio.playHit()
-          else gameAudio.playMiss()
-        }, 200)
+        try {
+          gameAudio.playOpen()
+          window.setTimeout(() => {
+            try {
+              if (prizeOut?.isGuarantee) gameAudio.playGuarantee()
+              else if (cellOut?.outcome === 'hit') gameAudio.playHit()
+              else gameAudio.playMiss()
+            } catch {
+              /* sfx optional */
+            }
+          }, 200)
+        } catch {
+          /* sfx optional */
+        }
         return cellOut
-      } catch {
+      } catch (err) {
+        console.error('confirmShot failed', err)
         return null
       }
     },
