@@ -3,3 +3,6 @@ Models used: tree-decorated, tree-decorated-snow, snowman-hat, presents, snowfla
 
 Santa's Sleigh (polyfork / Christmas Village, free for commercial use) — santa-sleigh.glb
 https://polyfork.dev/asset/santa-s-sleigh-f1a047
+
+Storybook Santa (CC0, 3DAssets.dev) — santa.glb
+https://3dassets.dev/assets/christmas-storybook-storybook-santa-673e2b29

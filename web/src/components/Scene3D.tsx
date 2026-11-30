@@ -214,10 +214,14 @@ function SantaFlyby() {
   return (
     <group ref={ref} visible={false}>
       <Suspense fallback={null}>
-        {/* нос модели = −Z → Math.PI, чтобы смотрели по курсу (+X) */}
-        <Model path="reindeer.glb" scale={0.34} position={[0.08, 0, 1.35]} rotation={[0, Math.PI, 0]} />
-        <Model path="reindeer.glb" scale={0.34} position={[-0.08, 0, 0.85]} rotation={[0, Math.PI, 0]} />
-        <Model path="santa-sleigh.glb" scale={0.5} position={[0, 0.02, -0.15]} rotation={[0, Math.PI, 0]} />
+        {/*
+          После yaw=π у саней «нос» смотрит в −Z родителя (= курс +X).
+          Олени ещё дальше в −Z — впереди упряжки. Дед Мороз сидит в санях.
+        */}
+        <Model path="reindeer.glb" scale={0.5} position={[0.1, 0, -1.55]} rotation={[0, Math.PI, 0]} />
+        <Model path="reindeer.glb" scale={0.5} position={[-0.1, 0, -1.05]} rotation={[0, Math.PI, 0]} />
+        <Model path="santa-sleigh.glb" scale={0.52} position={[0, 0.02, 0.05]} rotation={[0, Math.PI, 0]} />
+        <Model path="santa.glb" scale={0.26} position={[0, 0.12, 0.12]} rotation={[0.2, Math.PI, 0]} />
       </Suspense>
     </group>
   )
@@ -609,6 +613,7 @@ useGLTF.preload(base + 'snowflake-b.glb')
 useGLTF.preload(base + 'candy-cane-red.glb')
 useGLTF.preload(base + 'reindeer.glb')
 useGLTF.preload(base + 'santa-sleigh.glb')
+useGLTF.preload(base + 'santa.glb')
 
 export function Scene3D() {
   const lite = isLiteVisuals()
