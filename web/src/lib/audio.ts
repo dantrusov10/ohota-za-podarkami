@@ -259,7 +259,7 @@ class GameAudio {
   async unlock() {
     this.ensureSfx()
     this.ensureMusic()
-    Howler.mute(false)
+    Howler.mute(!this.enabled)
     try {
       const ctx = Howler.ctx
       if (ctx?.state === 'suspended') await ctx.resume()
@@ -268,8 +268,10 @@ class GameAudio {
     }
     this.unlocked = true
     this.ready = true
-    if (this.enabled) this.startAmbient()
-    else Howler.mute(true)
+    if (this.enabled) {
+      const cur = this.currentHowl()
+      if (!cur?.playing()) this.startAmbient()
+    }
   }
 
   setEnabled(on: boolean) {

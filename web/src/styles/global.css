@@ -1014,9 +1014,28 @@ button {
   z-index: 1;
   width: min(100%, 440px);
   margin: 0 auto;
-  padding: 20px 16px 32px;
+  padding: max(20px, env(safe-area-inset-top, 0px)) 16px 32px;
   min-height: 100dvh;
   pointer-events: auto;
+}
+
+.admin-top {
+  margin-bottom: 4px;
+}
+
+.admin-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(26px, 7vw, 34px);
+  font-weight: 600;
+  color: var(--cream);
+  line-height: 1.15;
+}
+
+.secret-map-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin-top: 4px;
 }
 
 .app-shell-play {
@@ -1985,7 +2004,7 @@ html.stage-play-mode .stage-vignette {
   .app-shell {
     width: 100%;
     max-width: none;
-    padding: 6px 0 calc(8px + env(safe-area-inset-bottom, 0px));
+    padding: max(10px, env(safe-area-inset-top, 0px)) 0 calc(8px + env(safe-area-inset-bottom, 0px));
   }
 
   .app-shell-play {
@@ -1993,11 +2012,20 @@ html.stage-play-mode .stage-vignette {
   }
 
   .home-festive {
-    gap: 6px;
+    gap: 8px;
+  }
+
+  .admin-top {
+    padding: 0 12px;
+    margin-bottom: 8px;
+  }
+
+  .admin-section {
+    margin-top: 10px;
   }
 
   .home-header {
-    padding: 0 12px;
+    padding: 0 12px 4px;
   }
 
   .home-header .hero-title {

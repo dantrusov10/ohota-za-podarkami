@@ -1,4 +1,13 @@
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import type { Group } from 'three'
@@ -8,7 +17,6 @@ import { ensureHeroBody, resolveHeroPhysics } from '../lib/heroSim'
 import {
   stageDirector,
   type StageHeroInstance,
-  type StageHeroKind,
   type StageSeek,
 } from '../lib/stageDirector'
 
@@ -146,14 +154,15 @@ function FallingSnow({ count }: { count: number }) {
   return <points geometry={geo} material={mat} />
 }
 
-/** Дед Мороз на санях с оленями — редкий пролёт по небу */
+/** Дед Мороз на санях — часто и крупно, без GLB (чтобы не терялся в Suspense) */
 function SantaFlyby() {
   const ref = useRef<Group>(null)
-  const nextAt = useRef(8 + Math.random() * 10)
+  const nextAt = useRef(1.2 + Math.random() * 1.5)
   const flying = useRef(false)
   const t0 = useRef(0)
+  const duration = useRef(9)
 
-  useFrame(({ clock }, dt) => {
+  useFrame(({ clock }) => {
     if (!ref.current) return
     const t = clock.elapsedTime
     if (!flying.current) {
@@ -161,77 +170,89 @@ function SantaFlyby() {
       if (t >= nextAt.current) {
         flying.current = true
         t0.current = t
+        duration.current = 8 + Math.random() * 3
         ref.current.visible = true
-        ref.current.position.set(-7.5, 2.35 + Math.random() * 0.35, -1.1)
-        ref.current.rotation.set(0.08, Math.PI / 2, 0.05)
+        ref.current.position.set(-6.2, 1.55 + Math.random() * 0.25, 0.15)
+        ref.current.rotation.set(0.12, Math.PI / 2, 0.04)
+        ref.current.scale.setScalar(1.35)
       }
       return
     }
-    const u = (t - t0.current) / 11
+    const u = (t - t0.current) / duration.current
     if (u >= 1) {
       flying.current = false
-      nextAt.current = t + 16 + Math.random() * 18
+      nextAt.current = t + 7 + Math.random() * 8
       ref.current.visible = false
       return
     }
-    const x = -7.5 + u * 15.5
-    const y = 2.4 + Math.sin(u * Math.PI) * 0.45 + Math.sin(t * 2.2) * 0.04
-    const z = -1.15 + Math.sin(u * Math.PI * 2) * 0.15
+    const x = -6.2 + u * 13.2
+    const y = 1.65 + Math.sin(u * Math.PI) * 0.55 + Math.sin(t * 2.4) * 0.05
+    const z = 0.2 + Math.sin(u * Math.PI * 2) * 0.35
     ref.current.position.set(x, y, z)
-    ref.current.rotation.z = 0.04 + Math.sin(t * 3) * 0.03
-    ref.current.rotation.x = 0.06 + Math.sin(t * 2.4) * 0.02
-    // лёгкий след «ускорения»
-    void dt
+    ref.current.rotation.z = 0.05 + Math.sin(t * 3) * 0.04
+    ref.current.rotation.x = 0.1 + Math.sin(t * 2.2) * 0.03
   })
 
+  const brown = '#6b3e24'
+  const gold = '#d4af37'
   return (
     <group ref={ref} visible={false}>
-      {/* упряжка */}
-      <Model path="reindeer.glb" scale={0.26} position={[-1.35, 0.02, 0.08]} rotation={[0, Math.PI / 2, 0]} />
-      <Model path="reindeer.glb" scale={0.26} position={[-0.85, 0.02, -0.08]} rotation={[0, Math.PI / 2, 0]} />
-      <Model path="reindeer.glb" scale={0.24} position={[-0.4, 0.02, 0.05]} rotation={[0, Math.PI / 2, 0]} />
-      {/* сани */}
-      <mesh position={[0.35, 0.02, 0]} castShadow={false}>
-        <boxGeometry args={[0.9, 0.22, 0.48]} />
+      {/* упряжка — примитивы, хорошо читаются силуэтом */}
+      {[ -1.55, -1.0, -0.45 ].map((px, i) => (
+        <group key={i} position={[px, 0.02, i === 1 ? -0.1 : 0.06]} rotation={[0, Math.PI / 2, 0]} scale={0.85 - i * 0.06}>
+          <mesh position={[0, 0.22, 0]}>
+            <boxGeometry args={[0.28, 0.22, 0.55]} />
+            <meshStandardMaterial color={brown} roughness={0.7} />
+          </mesh>
+          <mesh position={[0, 0.42, 0.18]}>
+            <boxGeometry args={[0.2, 0.16, 0.22]} />
+            <meshStandardMaterial color={brown} roughness={0.7} />
+          </mesh>
+          <mesh position={[0.06, 0.52, 0.2]} rotation={[0.4, 0, 0.5]}>
+            <coneGeometry args={[0.04, 0.22, 5]} />
+            <meshStandardMaterial color={gold} roughness={0.4} />
+          </mesh>
+          <mesh position={[-0.06, 0.52, 0.2]} rotation={[0.4, 0, -0.5]}>
+            <coneGeometry args={[0.04, 0.22, 5]} />
+            <meshStandardMaterial color={gold} roughness={0.4} />
+          </mesh>
+        </group>
+      ))}
+      <mesh position={[0.45, 0.06, 0]}>
+        <boxGeometry args={[1.05, 0.28, 0.58]} />
         <meshStandardMaterial color="#b01e2f" roughness={0.45} metalness={0.15} />
       </mesh>
-      <mesh position={[0.35, -0.12, 0.2]} rotation={[0, 0, 0.15]}>
-        <boxGeometry args={[0.95, 0.05, 0.06]} />
-        <meshStandardMaterial color="#d4af37" roughness={0.35} metalness={0.4} />
+      <mesh position={[0.45, -0.1, 0.24]} rotation={[0, 0, 0.12]}>
+        <boxGeometry args={[1.1, 0.06, 0.07]} />
+        <meshStandardMaterial color={gold} roughness={0.35} metalness={0.4} />
       </mesh>
-      <mesh position={[0.35, -0.12, -0.2]} rotation={[0, 0, 0.15]}>
-        <boxGeometry args={[0.95, 0.05, 0.06]} />
-        <meshStandardMaterial color="#d4af37" roughness={0.35} metalness={0.4} />
+      <mesh position={[0.45, -0.1, -0.24]} rotation={[0, 0, 0.12]}>
+        <boxGeometry args={[1.1, 0.06, 0.07]} />
+        <meshStandardMaterial color={gold} roughness={0.35} metalness={0.4} />
       </mesh>
-      <mesh position={[0.7, 0.18, 0]}>
-        <boxGeometry args={[0.12, 0.35, 0.42]} />
-        <meshStandardMaterial color="#8b1522" roughness={0.5} />
-      </mesh>
-      {/* мешок подарков */}
-      <mesh position={[0.55, 0.28, 0]}>
-        <sphereGeometry args={[0.2, 12, 12]} />
+      <mesh position={[0.85, 0.32, 0]}>
+        <sphereGeometry args={[0.24, 12, 12]} />
         <meshStandardMaterial color="#1f6b3a" roughness={0.7} />
       </mesh>
-      {/* Дед Мороз — низкополигональный «леденец» */}
-      <group position={[0.15, 0.28, 0]}>
-        <mesh position={[0, 0.12, 0]}>
-          <sphereGeometry args={[0.11, 12, 12]} />
+      <group position={[0.2, 0.38, 0]}>
+        <mesh position={[0, -0.02, 0]}>
+          <sphereGeometry args={[0.2, 12, 12]} />
+          <meshStandardMaterial color="#c41e3a" roughness={0.55} />
+        </mesh>
+        <mesh position={[0, 0.16, 0]}>
+          <sphereGeometry args={[0.13, 12, 12]} />
           <meshStandardMaterial color="#f2d2b6" roughness={0.6} />
         </mesh>
-        <mesh position={[0, -0.02, 0]}>
-          <sphereGeometry args={[0.16, 12, 12]} />
+        <mesh position={[0, 0.28, 0]} rotation={[0.25, 0, 0]}>
+          <coneGeometry args={[0.14, 0.28, 10]} />
           <meshStandardMaterial color="#c41e3a" roughness={0.55} />
         </mesh>
-        <mesh position={[0, 0.22, 0]} rotation={[0.2, 0, 0]}>
-          <coneGeometry args={[0.12, 0.22, 10]} />
-          <meshStandardMaterial color="#c41e3a" roughness={0.55} />
-        </mesh>
-        <mesh position={[0, 0.34, 0]}>
-          <sphereGeometry args={[0.035, 8, 8]} />
+        <mesh position={[0, 0.42, 0]}>
+          <sphereGeometry args={[0.045, 8, 8]} />
           <meshStandardMaterial color="#fff6ec" roughness={0.8} />
         </mesh>
-        <mesh position={[0, 0.02, 0.12]}>
-          <boxGeometry args={[0.18, 0.06, 0.04]} />
+        <mesh position={[0, 0.04, 0.14]}>
+          <boxGeometry args={[0.22, 0.07, 0.05]} />
           <meshStandardMaterial color="#fff6ec" roughness={0.8} />
         </mesh>
       </group>
@@ -273,11 +294,10 @@ function GiftIdle({ children, phase = 0 }: { children: ReactNode; phase?: number
 
 /**
  * Бежит к тапу → гуляет дальше.
- * Край и столкновения — через heroSim (падение / тряска головой / подъём).
+ * Корень: позиция+yaw. Корпус: падение. Голова: тряска. Олень: ноги отдельно.
  */
 function HeroActor({
   hero,
-  children,
   startX,
   startZ,
   y = -0.72,
@@ -286,7 +306,6 @@ function HeroActor({
   walkSpeed = 0.85,
 }: {
   hero: StageHeroInstance
-  children: ReactNode
   startX: number
   startZ: number
   y?: number
@@ -294,11 +313,17 @@ function HeroActor({
   runSpeed?: number
   walkSpeed?: number
 }) {
-  const ref = useRef<Group>(null)
+  const root = useRef<Group>(null)
+  const bodyGrp = useRef<Group>(null)
+  const headGrp = useRef<Group>(null)
+  const legsRef = useRef<Group>(null)
   const body = useRef(ensureHeroBody(hero.id, startX, startZ))
   const seekId = useRef(0)
   const lastSeek = useRef<StageSeek | null>(null)
   const wanderUntil = useRef(0)
+  const walkPhase = useRef(0)
+  const neckY = hero.kind === 'snowman' ? 0.55 : 0.42
+  const isDeer = hero.kind === 'reindeer'
 
   useEffect(() => {
     body.current = ensureHeroBody(hero.id, startX, startZ)
@@ -313,12 +338,13 @@ function HeroActor({
   }, [hero.id, startX, startZ])
 
   useFrame(({ clock }, dt) => {
-    if (!ref.current) return
+    if (!root.current || !bodyGrp.current || !headGrp.current) return
     const t = clock.elapsedTime
     const b = body.current
+    let moving = false
 
     if (b.mode === 'tumble') {
-      // физика тумбла в resolveHeroPhysics
+      // физика в resolveHeroPhysics
     } else if (b.mode === 'seek' && lastSeek.current) {
       const tx = lastSeek.current.x + (hero.id % 5) * 0.1 - 0.2
       const tz = lastSeek.current.z + (hero.id % 3) * 0.12 - 0.12
@@ -336,6 +362,7 @@ function HeroActor({
         b.x += (dx / dist) * step
         b.z += (dz / dist) * step
         b.dir = Math.atan2(dx, dz)
+        moving = true
       }
     } else {
       if (t > wanderUntil.current) {
@@ -344,28 +371,121 @@ function HeroActor({
       }
       b.x += Math.sin(b.dir) * walkSpeed * dt
       b.z += Math.cos(b.dir) * walkSpeed * dt
+      moving = true
     }
 
-    const moving = b.mode !== 'tumble'
     const runBob =
-      b.mode === 'seek'
-        ? Math.abs(Math.sin(t * 13 * gait)) * 0.055
-        : moving
-          ? Math.abs(Math.sin(t * 7.2 * gait)) * 0.035
-          : 0
+      b.mode === 'tumble'
+        ? b.bob
+        : b.mode === 'seek'
+          ? Math.abs(Math.sin(t * 13 * gait)) * 0.04
+          : moving
+            ? Math.abs(Math.sin(t * 7.2 * gait)) * 0.028
+            : 0
     b.yaw = THREE.MathUtils.damp(b.yaw, b.dir, b.mode === 'tumble' ? 2 : 7, dt)
-    b.bob = b.mode === 'tumble' ? b.bob : runBob
+    if (b.mode !== 'tumble') b.bob = runBob
 
-    ref.current.position.set(b.x, y + b.bob, b.z)
-    ref.current.rotation.set(b.pitch * 0.9 + (moving && b.mode !== 'seek' ? Math.sin(t * 7.2 * gait) * 0.03 : 0), b.yaw, b.roll)
+    if (moving && b.mode !== 'tumble') {
+      walkPhase.current += dt * (b.mode === 'seek' ? 14 : 9) * gait
+    }
+
+    root.current.position.set(b.x, y + b.bob, b.z)
+    root.current.rotation.set(0, b.yaw, 0)
+
+    const walkLean = moving && b.mode !== 'tumble' ? Math.sin(t * 7.2 * gait) * 0.025 : 0
+    bodyGrp.current.rotation.set(b.bodyPitch + walkLean, 0, b.bodyRoll)
+    headGrp.current.rotation.set(b.headPitch, b.headYaw, b.headRoll)
+
+    if (legsRef.current && isDeer) {
+      const amp = moving && b.mode !== 'tumble' ? 0.7 : 0
+      const ph = walkPhase.current
+      legsRef.current.children.forEach((leg, i) => {
+        const swing = Math.sin(ph + (i % 2 === 0 ? 0 : Math.PI) + (i < 2 ? 0.15 : -0.15)) * amp
+        leg.rotation.x = swing
+      })
+    }
   })
 
-  return <group ref={ref}>{children}</group>
+  return (
+    <group ref={root}>
+      <group ref={bodyGrp}>
+        {hero.kind === 'snowman' ? (
+          /* Пивот у «шеи»: мелкие углы ≈ кивок головы, падение — через bodyGrp */
+          <group ref={headGrp} position={[0, neckY, 0]}>
+            <group position={[0, -neckY, 0]}>
+              <Model path="snowman-hat.glb" scale={0.58} />
+            </group>
+          </group>
+        ) : (
+          <DeerRig legsRef={legsRef} headRef={headGrp} />
+        )}
+      </group>
+    </group>
+  )
 }
 
-function HeroMesh({ kind }: { kind: StageHeroKind }) {
-  if (kind === 'snowman') return <Model path="snowman-hat.glb" scale={0.58} />
-  return <Model path="reindeer.glb" scale={0.4} />
+/** Олень из частей: туловище + голова + 4 ноги с циклом шага */
+function DeerRig({
+  legsRef,
+  headRef,
+}: {
+  legsRef: RefObject<Group | null>
+  headRef: RefObject<Group | null>
+}) {
+  const fur = '#6b4228'
+  const belly = '#c4a574'
+  const hoof = '#2a1810'
+  return (
+    <group scale={0.42}>
+      <mesh position={[0, 0.55, 0]} rotation={[0.15, 0, 0]}>
+        <capsuleGeometry args={[0.28, 0.55, 6, 10]} />
+        <meshStandardMaterial color={fur} roughness={0.75} />
+      </mesh>
+      <mesh position={[0, 0.48, 0.05]}>
+        <sphereGeometry args={[0.22, 10, 10]} />
+        <meshStandardMaterial color={belly} roughness={0.8} />
+      </mesh>
+      <group ref={headRef} position={[0, 0.72, 0.42]}>
+        <mesh position={[0, 0, 0]} rotation={[0.35, 0, 0]}>
+          <capsuleGeometry args={[0.12, 0.28, 4, 8]} />
+          <meshStandardMaterial color={fur} roughness={0.75} />
+        </mesh>
+        <mesh position={[0, 0.16, 0.2]}>
+          <sphereGeometry args={[0.16, 10, 10]} />
+          <meshStandardMaterial color={fur} roughness={0.75} />
+        </mesh>
+        <mesh position={[0.1, 0.33, 0.12]} rotation={[0.2, 0, 0.55]}>
+          <coneGeometry args={[0.035, 0.28, 5]} />
+          <meshStandardMaterial color="#d4af37" roughness={0.45} />
+        </mesh>
+        <mesh position={[-0.1, 0.33, 0.12]} rotation={[0.2, 0, -0.55]}>
+          <coneGeometry args={[0.035, 0.28, 5]} />
+          <meshStandardMaterial color="#d4af37" roughness={0.45} />
+        </mesh>
+      </group>
+      <group ref={legsRef}>
+        {(
+          [
+            [0.16, 0.28, 0.18],
+            [-0.16, 0.28, 0.18],
+            [0.15, 0.28, -0.22],
+            [-0.15, 0.28, -0.22],
+          ] as const
+        ).map((p, i) => (
+          <group key={i} position={p}>
+            <mesh position={[0, -0.16, 0]}>
+              <capsuleGeometry args={[0.045, 0.28, 3, 6]} />
+              <meshStandardMaterial color={fur} roughness={0.75} />
+            </mesh>
+            <mesh position={[0, -0.34, 0]}>
+              <boxGeometry args={[0.07, 0.05, 0.1]} />
+              <meshStandardMaterial color={hoof} roughness={0.9} />
+            </mesh>
+          </group>
+        ))}
+      </group>
+    </group>
+  )
 }
 
 function PhysicsStepper() {
@@ -391,9 +511,7 @@ function HeroesLayer() {
           gait={0.9 + (i % 3) * 0.12}
           runSpeed={2.4 + (i % 4) * 0.2}
           walkSpeed={0.7 + (i % 3) * 0.15}
-        >
-          <HeroMesh kind={h.kind} />
-        </HeroActor>
+        />
       ))}
       <PhysicsStepper />
     </>
@@ -417,6 +535,7 @@ function SceneBase({ lite }: { lite: boolean }) {
         <meshStandardMaterial color="#eef3fb" roughness={0.88} metalness={0.04} emissive="#9eb0d0" emissiveIntensity={0.12} />
       </mesh>
       <FallingSnow count={lite ? 70 : 140} />
+      <SantaFlyby />
     </>
   )
 }
@@ -510,7 +629,6 @@ function SceneModels({ lite }: { lite: boolean }) {
         </>
       )}
 
-      <SantaFlyby />
       {/* Простая тень без ContactShadows — тот чанк ~900KB вешал Suspense на пустом канвасе */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.71, 0]}>
         <circleGeometry args={[2.8, 40]} />

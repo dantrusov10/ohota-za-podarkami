@@ -162,20 +162,26 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, [today, state.config.startDate])
 
   useEffect(() => {
+    if (!state.config.soundEnabled) return
+    // Сразу пробуем (Chrome иногда пускает); жесты — пока не завелось
+    void gameAudio.unlock()
     const unlock = () => {
       void gameAudio.unlock()
+      if (gameAudio.isReady) {
+        window.removeEventListener('pointerdown', unlock, true)
+        window.removeEventListener('touchstart', unlock, true)
+        window.removeEventListener('keydown', unlock, true)
+      }
     }
-    // capture + passive: ловим первый тап раньше, чем его съест UI
-    window.addEventListener('pointerdown', unlock, { once: true, capture: true })
-    window.addEventListener('touchstart', unlock, { once: true, capture: true, passive: true })
-    window.addEventListener('keydown', unlock, { once: true, capture: true })
-    // Автооткрытие чуда дня тоже считается жестом после первого тапа по шиту
+    window.addEventListener('pointerdown', unlock, { capture: true })
+    window.addEventListener('touchstart', unlock, { capture: true, passive: true })
+    window.addEventListener('keydown', unlock, { capture: true })
     return () => {
       window.removeEventListener('pointerdown', unlock, true)
       window.removeEventListener('touchstart', unlock, true)
       window.removeEventListener('keydown', unlock, true)
     }
-  }, [])
+  }, [state.config.soundEnabled])
 
   const canShoot = canShootToday(state, today)
   const shootBlock = shootBlockReason(state, today)

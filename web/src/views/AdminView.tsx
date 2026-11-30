@@ -38,17 +38,19 @@ export function AdminView() {
   if (!isAdmin) {
     return (
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="stack">
-        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-          <h1 className="display hero-title" style={{ margin: 0 }}>
-            Админ
-          </h1>
-          {state.config.setupComplete && (
-            <button type="button" className="btn btn-ghost" onClick={() => setView('home')}>
-              К игре
-            </button>
-          )}
+        <div className="admin-top">
+          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+            <h1 className="admin-title">Админ</h1>
+            {state.config.setupComplete && (
+              <button type="button" className="btn btn-ghost" onClick={() => setView('home')}>
+                К игре
+              </button>
+            )}
+          </div>
+          <p className="muted hero-sub" style={{ margin: '4px 0 0' }}>
+            Только для ведущего. Игрок сюда не заглядывает.
+          </p>
         </div>
-        <p className="muted hero-sub">Только для ведущего. Игрок сюда не заглядывает.</p>
         <div className="card stack">
           {!state.config.setupComplete ? (
             <>
@@ -72,7 +74,6 @@ export function AdminView() {
                 disabled={setupPin.length < 4}
                 onClick={async () => {
                   await completeSetup(setupPin)
-                  // Не уводим на поле сразу — сначала можно включить «День 1»
                 }}
               >
                 Запустить игру
@@ -106,7 +107,10 @@ export function AdminView() {
         </div>
 
         {!state.config.setupComplete && (
-          <SecretMap />
+          <div className="card admin-section">
+            <h3>Секретная карта</h3>
+            <SecretMap />
+          </div>
         )}
       </motion.div>
     )
@@ -114,10 +118,8 @@ export function AdminView() {
 
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="stack">
-      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-        <h1 className="display hero-title" style={{ margin: 0 }}>
-          Админ
-        </h1>
+      <div className="row admin-top" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+        <h1 className="admin-title">Админ</h1>
         <div className="row" style={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
           <button
             type="button"
@@ -366,34 +368,32 @@ function SecretMap() {
   const prizeById = new Map(state.prizes.map((p) => [p.id, p]))
 
   return (
-    <div className="card" style={{ padding: 12 }}>
-      <div style={{ overflowX: 'auto' }}>
-        <table className="secret-table">
-          <thead>
-            <tr>
-              <th>Клетка</th>
-              <th>Результат</th>
-              <th>Коробка</th>
-              <th>Название</th>
-              <th>Открыта</th>
-            </tr>
-          </thead>
-          <tbody>
-            {state.cells.map((c) => {
-              const prize = c.prizeId ? prizeById.get(c.prizeId) : null
-              return (
-                <tr key={c.coordinate}>
-                  <td>{c.coordinate}</td>
-                  <td>{c.outcome === 'hit' ? '🎁' : '· мимо'}</td>
-                  <td>{prize?.packagingId ?? '—'}</td>
-                  <td>{prize?.name ?? '—'}</td>
-                  <td>{c.isRevealed ? 'да' : ''}</td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+    <div className="secret-map-scroll">
+      <table className="secret-table">
+        <thead>
+          <tr>
+            <th>Клетка</th>
+            <th>Результат</th>
+            <th>Коробка</th>
+            <th>Название</th>
+            <th>Открыта</th>
+          </tr>
+        </thead>
+        <tbody>
+          {state.cells.map((c) => {
+            const prize = c.prizeId ? prizeById.get(c.prizeId) : null
+            return (
+              <tr key={c.coordinate}>
+                <td>{c.coordinate}</td>
+                <td>{c.outcome === 'hit' ? '🎁' : '· мимо'}</td>
+                <td>{prize?.packagingId ?? '—'}</td>
+                <td>{prize?.name ?? '—'}</td>
+                <td>{c.isRevealed ? 'да' : ''}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
     </div>
   )
 }
