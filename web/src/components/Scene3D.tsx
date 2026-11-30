@@ -214,10 +214,10 @@ function SantaFlyby() {
   return (
     <group ref={ref} visible={false}>
       <Suspense fallback={null}>
-        {/* +Z = вперёд: олени впереди саней */}
-        <Model path="reindeer.glb" scale={0.22} position={[0.06, 0, 1.15]} rotation={[0, Math.PI, 0]} />
-        <Model path="reindeer.glb" scale={0.22} position={[-0.06, 0, 0.7]} rotation={[0, Math.PI, 0]} />
-        <Model path="santa-sleigh.glb" scale={0.55} position={[0, 0, -0.2]} />
+        {/* нос модели = −Z → Math.PI, чтобы смотрели по курсу (+X) */}
+        <Model path="reindeer.glb" scale={0.34} position={[0.08, 0, 1.35]} rotation={[0, Math.PI, 0]} />
+        <Model path="reindeer.glb" scale={0.34} position={[-0.08, 0, 0.85]} rotation={[0, Math.PI, 0]} />
+        <Model path="santa-sleigh.glb" scale={0.5} position={[0, 0.02, -0.15]} rotation={[0, Math.PI, 0]} />
       </Suspense>
     </group>
   )
