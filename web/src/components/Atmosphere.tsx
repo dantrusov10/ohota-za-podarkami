@@ -9,7 +9,11 @@ const Scene3D = lazy(() =>
     .then((m) => ({ default: m.Scene3D }))
     .catch((err) => {
       console.error('Scene3D chunk failed', err)
-      return { default: function Scene3DFallback() { return <div className="scene3d-layer" /> } }
+      return {
+        default: function Scene3DFallback() {
+          return <div className="scene3d-layer" />
+        },
+      }
     }),
 )
 
@@ -32,11 +36,14 @@ export const Atmosphere = memo(function Atmosphere() {
           <AuroraCanvas />
         </SoftBoundary>
       )}
-      <SoftBoundary label="scene3d">
-        <Suspense fallback={null}>
-          <Scene3D />
-        </Suspense>
-      </SoftBoundary>
+      {/* host с размером — иначе SoftBoundary-обёртка схлопывалась */}
+      <div className="scene3d-host">
+        <SoftBoundary label="scene3d">
+          <Suspense fallback={null}>
+            <Scene3D />
+          </Suspense>
+        </SoftBoundary>
+      </div>
       <div className="stage-vignette" />
       <div className="stage-frame" />
     </div>

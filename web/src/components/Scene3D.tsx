@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { ContactShadows, useGLTF } from '@react-three/drei'
 import type { Group } from 'three'
@@ -16,9 +16,24 @@ const base = `${import.meta.env.BASE_URL}models/`
 
 function TransparentClear() {
   const { gl } = useThree()
-  useMemo(() => {
+  useLayoutEffect(() => {
     gl.setClearColor(0x000000, 0)
   }, [gl])
+  return null
+}
+
+/** Без lookAt камера смотрит горизонтально мимо диорамы — сцена «пропадает» */
+function FramedCamera({ lite }: { lite: boolean }) {
+  const { camera, size } = useThree()
+  useLayoutEffect(() => {
+    const tall = size.height > size.width * 1.1
+    camera.position.set(0, tall ? 2.55 : 2.25, tall ? 6.8 : 6.2)
+    camera.lookAt(0, tall ? 0.05 : 0.15, 0)
+    if ('fov' in camera) {
+      ;(camera as THREE.PerspectiveCamera).fov = tall ? 42 : 38
+      ;(camera as THREE.PerspectiveCamera).updateProjectionMatrix()
+    }
+  }, [camera, size.height, size.width, lite])
   return null
 }
 
@@ -385,20 +400,20 @@ function HeroesLayer() {
 }
 
 function SceneContent({ lite }: { lite: boolean }) {
-  // Чуть компактнее деревья + камера дальше — крона влезает в кадр на телефоне
-  const treeScale = lite ? 0.92 : 1
+  const treeScale = lite ? 0.95 : 1
   return (
     <>
       <TransparentClear />
-      <ambientLight intensity={0.42} color="#b7c4ff" />
-      <directionalLight position={[3, 6, 4]} intensity={1.05} color="#ffe0b8" />
-      <pointLight position={[-3, 2.4, 1.2]} intensity={1.15} color="#ff7a6e" distance={10} />
-      {!lite && <pointLight position={[3, 3, 0.8]} intensity={0.85} color="#7dffb3" distance={9} />}
-      <spotLight position={[0, 5.5, 2.5]} angle={0.65} penumbra={0.75} intensity={0.9} color="#ffd27a" />
+      <FramedCamera lite={lite} />
+      <ambientLight intensity={0.55} color="#c8d4ff" />
+      <directionalLight position={[3, 6, 4]} intensity={1.2} color="#ffe0b8" />
+      <pointLight position={[-3, 2.4, 1.2]} intensity={1.2} color="#ff7a6e" distance={10} />
+      <pointLight position={[3, 3, 0.8]} intensity={0.9} color="#7dffb3" distance={9} />
+      <spotLight position={[0, 5.5, 2.5]} angle={0.65} penumbra={0.75} intensity={1.0} color="#ffd27a" />
 
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.72, 0]}>
-        <circleGeometry args={[5.2, lite ? 32 : 64]} />
-        <meshStandardMaterial color="#e8eef8" roughness={0.92} metalness={0.05} />
+        <circleGeometry args={[5.4, lite ? 32 : 64]} />
+        <meshStandardMaterial color="#eef3fb" roughness={0.9} metalness={0.04} />
       </mesh>
 
       <TreeSway amp={0.04} speed={0.5} phase={0}>
@@ -512,26 +527,22 @@ export function Scene3D() {
     <div className="scene3d-layer" aria-hidden>
       <Canvas
         dpr={lite ? 1 : [1, 1.5]}
-        camera={{ position: [0, 2.35, 6.35], fov: 40, near: 0.1, far: 50 }}
+        frameloop="always"
+        camera={{ position: [0, 2.4, 6.5], fov: 40, near: 0.1, far: 60 }}
         gl={{
           alpha: true,
           antialias: !lite,
-          premultipliedAlpha: false,
+          premultipliedAlpha: true,
           powerPreference: 'default',
           failIfMajorPerformanceCaveat: false,
+          preserveDrawingBuffer: true,
         }}
-        onCreated={({ gl }) => {
+        onCreated={({ gl, camera }) => {
           gl.setClearColor(0x000000, 0)
           gl.domElement.style.pointerEvents = 'none'
+          camera.lookAt(0, 0.1, 0)
         }}
-        style={{
-          position: 'absolute',
-          inset: 0,
-          width: '100%',
-          height: '100%',
-          background: 'transparent',
-          pointerEvents: 'none',
-        }}
+        style={{ width: '100%', height: '100%', background: 'transparent', pointerEvents: 'none' }}
       >
         <Suspense fallback={null}>
           <SceneContent lite={lite} />

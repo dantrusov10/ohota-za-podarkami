@@ -26,6 +26,11 @@ export class SoftBoundary extends Component<Props, State> {
 
   render() {
     if (this.state.broken) return null
-    return <div key={this.state.gen}>{this.props.children}</div>
+    // Без лишней обёртки без размеров — иначе absolute-сцена теряет якорь
+    return (
+      <div key={this.state.gen} className="soft-boundary-root">
+        {this.props.children}
+      </div>
+    )
   }
 }
