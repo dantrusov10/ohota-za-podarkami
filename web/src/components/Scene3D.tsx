@@ -4,6 +4,7 @@ import { ContactShadows, useGLTF } from '@react-three/drei'
 import type { Group } from 'three'
 import * as THREE from 'three'
 import { isLiteVisuals } from '../lib/device'
+import { ensureHeroBody, resolveHeroPhysics } from '../lib/heroSim'
 import {
   stageDirector,
   type StageHeroInstance,
@@ -167,8 +168,8 @@ function GiftIdle({ children, phase = 0 }: { children: ReactNode; phase?: number
 }
 
 /**
- * Бежит к тапу, добегает и продолжает гулять от текущей точки
- * (не телепортируется обратно в патруль — поэтому «не исчезает»).
+ * Бежит к тапу → гуляет дальше.
+ * Край и столкновения — через heroSim (падение / тряска головой / подъём).
  */
 function HeroActor({
   hero,
@@ -190,78 +191,69 @@ function HeroActor({
   walkSpeed?: number
 }) {
   const ref = useRef<Group>(null)
-  const yaw = useRef(0)
-  const pos = useRef({ x: startX, z: startZ })
+  const body = useRef(ensureHeroBody(hero.id, startX, startZ))
   const seekId = useRef(0)
-  const mode = useRef<'seek' | 'wander'>('wander')
-  const wanderDir = useRef(Math.random() * Math.PI * 2)
-  const wanderUntil = useRef(0)
   const lastSeek = useRef<StageSeek | null>(null)
+  const wanderUntil = useRef(0)
 
   useEffect(() => {
+    body.current = ensureHeroBody(hero.id, startX, startZ)
     return stageDirector.subscribe(() => {
       const s = stageDirector.seek
       if (s && s.id !== seekId.current) {
         seekId.current = s.id
         lastSeek.current = s
-        mode.current = 'seek'
+        if (body.current.mode !== 'tumble') body.current.mode = 'seek'
       }
     })
-  }, [])
+  }, [hero.id, startX, startZ])
 
   useFrame(({ clock }, dt) => {
     if (!ref.current) return
     const t = clock.elapsedTime
+    const b = body.current
 
-    if (mode.current === 'seek' && lastSeek.current) {
-      const tx = lastSeek.current.x + (hero.id % 5) * 0.08 - 0.16
-      const tz = lastSeek.current.z + (hero.id % 3) * 0.1 - 0.1
-      const dx = tx - pos.current.x
-      const dz = tz - pos.current.z
+    if (b.mode === 'tumble') {
+      // физика тумбла в resolveHeroPhysics
+    } else if (b.mode === 'seek' && lastSeek.current) {
+      const tx = lastSeek.current.x + (hero.id % 5) * 0.1 - 0.2
+      const tz = lastSeek.current.z + (hero.id % 3) * 0.12 - 0.12
+      const dx = tx - b.x
+      const dz = tz - b.z
       const dist = Math.hypot(dx, dz)
-      if (dist < 0.08) {
-        pos.current.x = tx
-        pos.current.z = tz
-        mode.current = 'wander'
-        // Уходим в сторону от точки прибытия
-        wanderDir.current = Math.atan2(dx, dz) + (Math.random() > 0.5 ? 1 : -1) * (0.6 + Math.random() * 0.9)
-        wanderUntil.current = t + 2.5 + Math.random() * 3
+      if (dist < 0.1) {
+        b.x = tx
+        b.z = tz
+        b.mode = 'wander'
+        b.dir = Math.atan2(dx, dz) + (Math.random() > 0.5 ? 1 : -1) * (0.7 + Math.random())
+        wanderUntil.current = t + 2 + Math.random() * 2.5
       } else {
         const step = Math.min(dist, runSpeed * dt)
-        pos.current.x += (dx / dist) * step
-        pos.current.z += (dz / dist) * step
-        const targetYaw = Math.atan2(dx, dz)
-        yaw.current = THREE.MathUtils.damp(yaw.current, targetYaw, 10, dt)
-        const bob = Math.abs(Math.sin(t * 13 * gait)) * 0.055
-        ref.current.position.set(pos.current.x, y + bob, pos.current.z)
-        ref.current.rotation.set(0.04, yaw.current, 0.1)
-        return
+        b.x += (dx / dist) * step
+        b.z += (dz / dist) * step
+        b.dir = Math.atan2(dx, dz)
       }
+    } else {
+      if (t > wanderUntil.current) {
+        b.dir += (Math.random() - 0.5) * 1.1
+        wanderUntil.current = t + 1.6 + Math.random() * 2.4
+      }
+      b.x += Math.sin(b.dir) * walkSpeed * dt
+      b.z += Math.cos(b.dir) * walkSpeed * dt
     }
 
-    // Свободная прогулка от текущей позиции
-    if (t > wanderUntil.current) {
-      wanderDir.current += (Math.random() - 0.5) * 1.4
-      wanderUntil.current = t + 1.8 + Math.random() * 2.8
-    }
-    let nx = pos.current.x + Math.sin(wanderDir.current) * walkSpeed * dt
-    let nz = pos.current.z + Math.cos(wanderDir.current) * walkSpeed * dt
-    // Мягкие границы сцены
-    if (nx < -2.2 || nx > 2.2) {
-      wanderDir.current = Math.PI - wanderDir.current
-      nx = Math.max(-2.2, Math.min(2.2, nx))
-    }
-    if (nz < -1.6 || nz > 1.75) {
-      wanderDir.current = -wanderDir.current
-      nz = Math.max(-1.6, Math.min(1.75, nz))
-    }
-    pos.current.x = nx
-    pos.current.z = nz
-    yaw.current = THREE.MathUtils.damp(yaw.current, wanderDir.current, 5, dt)
-    const bob = Math.abs(Math.sin(t * 7.2 * gait)) * 0.035
-    const lean = Math.sin(t * 7.2 * gait) * 0.05
-    ref.current.position.set(nx, y + bob, nz)
-    ref.current.rotation.set(lean * 0.3, yaw.current, lean)
+    const moving = b.mode !== 'tumble'
+    const runBob =
+      b.mode === 'seek'
+        ? Math.abs(Math.sin(t * 13 * gait)) * 0.055
+        : moving
+          ? Math.abs(Math.sin(t * 7.2 * gait)) * 0.035
+          : 0
+    b.yaw = THREE.MathUtils.damp(b.yaw, b.dir, b.mode === 'tumble' ? 2 : 7, dt)
+    b.bob = b.mode === 'tumble' ? b.bob : runBob
+
+    ref.current.position.set(b.x, y + b.bob, b.z)
+    ref.current.rotation.set(b.pitch * 0.9 + (moving && b.mode !== 'seek' ? Math.sin(t * 7.2 * gait) * 0.03 : 0), b.yaw, b.roll)
   })
 
   return <group ref={ref}>{children}</group>
@@ -270,6 +262,13 @@ function HeroActor({
 function HeroMesh({ kind }: { kind: StageHeroKind }) {
   if (kind === 'snowman') return <Model path="snowman-hat.glb" scale={0.58} />
   return <Model path="reindeer.glb" scale={0.4} />
+}
+
+function PhysicsStepper() {
+  useFrame((_, dt) => {
+    resolveHeroPhysics(Math.min(dt, 0.05))
+  }, 1)
+  return null
 }
 
 function HeroesLayer() {
@@ -282,8 +281,8 @@ function HeroesLayer() {
         <HeroActor
           key={h.id}
           hero={h}
-          startX={-1.2 + (i % 4) * 0.7}
-          startZ={0.6 - Math.floor(i / 4) * 0.55}
+          startX={-1.1 + (i % 4) * 0.65}
+          startZ={0.55 - Math.floor(i / 4) * 0.5}
           gait={0.9 + (i % 3) * 0.12}
           runSpeed={2.4 + (i % 4) * 0.2}
           walkSpeed={0.7 + (i % 3) * 0.15}
@@ -291,6 +290,7 @@ function HeroesLayer() {
           <HeroMesh kind={h.kind} />
         </HeroActor>
       ))}
+      <PhysicsStepper />
     </>
   )
 }
@@ -315,37 +315,59 @@ function SceneContent({ lite }: { lite: boolean }) {
       <TreeSway amp={0.04} speed={0.5} phase={0}>
         <Model
           path="tree-decorated.glb"
-          scale={1.15 * treeScale}
-          position={[-2.05, -0.72, -0.55]}
+          scale={1.08 * treeScale}
+          position={[-1.95, -0.72, -0.45]}
           rotation={[0, 0.7, 0]}
         />
       </TreeSway>
       <TreeSway amp={0.035} speed={0.62} phase={1.4}>
         <Model
           path="tree-decorated-snow.glb"
-          scale={1.05 * treeScale}
-          position={[2.1, -0.72, -0.65]}
+          scale={1.0 * treeScale}
+          position={[1.95, -0.72, -0.55]}
           rotation={[0, -0.75, 0]}
         />
       </TreeSway>
       <TreeSway amp={0.028} speed={0.45} phase={2.1}>
         <Model
           path="tree-decorated.glb"
-          scale={0.82 * treeScale}
-          position={[-1.45, -0.72, -1.45]}
+          scale={0.78 * treeScale}
+          position={[-1.35, -0.72, -1.35]}
           rotation={[0, 0.2, 0]}
         />
       </TreeSway>
-      {!lite && (
-        <>
-          <TreeSway amp={0.03} speed={0.58} phase={0.7}>
-            <Model path="tree-decorated-snow.glb" scale={0.75} position={[1.55, -0.72, -1.55]} rotation={[0, -0.3, 0]} />
-          </TreeSway>
-          <TreeSway amp={0.022} speed={0.4} phase={2.8}>
-            <Model path="tree-decorated.glb" scale={0.62} position={[0.1, -0.72, -1.95]} rotation={[0, 0.9, 0]} />
-          </TreeSway>
-        </>
-      )}
+      <TreeSway amp={0.03} speed={0.58} phase={0.7}>
+        <Model
+          path="tree-decorated-snow.glb"
+          scale={0.72 * treeScale}
+          position={[1.4, -0.72, -1.4]}
+          rotation={[0, -0.3, 0]}
+        />
+      </TreeSway>
+      <TreeSway amp={0.022} speed={0.4} phase={2.8}>
+        <Model
+          path="tree-decorated.glb"
+          scale={0.58 * treeScale}
+          position={[0.05, -0.72, -1.85]}
+          rotation={[0, 0.9, 0]}
+        />
+      </TreeSway>
+      <TreeSway amp={0.026} speed={0.52} phase={1.1}>
+        <Model
+          path="tree-decorated-snow.glb"
+          scale={0.5 * treeScale}
+          position={[-0.55, -0.72, -2.05]}
+          rotation={[0, -1.1, 0]}
+        />
+      </TreeSway>
+      <TreeSway amp={0.024} speed={0.48} phase={2.4}>
+        <Model
+          path="tree-decorated.glb"
+          scale={0.48 * treeScale}
+          position={[0.75, -0.72, -2.0]}
+          rotation={[0, 0.4, 0]}
+        />
+      </TreeSway>
 
       <HeroesLayer />
 

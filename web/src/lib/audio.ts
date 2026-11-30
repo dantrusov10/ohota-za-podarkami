@@ -7,8 +7,9 @@ function asset(path: string) {
 }
 
 /**
- * Новогодние / рождественские инструменталы.
- * Стартовый трек = день конкурса % length, дальше по кругу всю сессию.
+ * Новогодние инструменталы.
+ * Стартовый трек = день конкурса % length, дальше по кругу.
+ * Грузим по одному — иначе телефон душит 20 mp3 сразу и музыка «пропадает».
  */
 export const PLAYLIST = [
   'audio/playlist/01-jingle-bells.mp3',
@@ -36,7 +37,6 @@ export const PLAYLIST = [
 const FALLBACK_MUSIC = ['audio/music-box.wav', 'audio/music.wav', 'audio/ambient.wav'] as const
 const MUSIC_VOL = 0.42
 
-/** День конкурса 0..N → стартовый трек */
 export function playlistIndexForContestDay(dayIndex0: number): number {
   const n = PLAYLIST.length
   if (n <= 0) return 0
@@ -47,9 +47,10 @@ export function playlistIndexForContestDay(dayIndex0: number): number {
 class GameAudio {
   private unlocked = false
   enabled = true
-  private tracks: Howl[] = []
+  private bed: Howl | null = null
+  private cache = new Map<number, Howl>()
   private trackIndex = 0
-  private usingFallback = false
+  private usingFallback = true
   private chimes: Howl | null = null
   private sfx: Record<string, Howl> = {}
   private ready = false
@@ -59,17 +60,17 @@ class GameAudio {
   private targetVol = MUSIC_VOL
   private dayIndex = 0
   private dayKey = ''
+  private promoting = false
 
-  /** isoDate + contestDay0 (0 = первый день сезона) */
   setDay(isoDate: string, contestDay0 = 0) {
     const nextIdx = playlistIndexForContestDay(contestDay0)
     const dayChanged = isoDate !== this.dayKey
     this.dayKey = isoDate
     this.dayIndex = nextIdx
     if (!dayChanged) return
-    if (!this.usingFallback && this.tracks.length === PLAYLIST.length) {
+    if (!this.usingFallback && this.unlocked && this.enabled) {
       this.trackIndex = this.dayIndex
-      if (this.unlocked && this.enabled) this.startAmbient()
+      this.startAmbient()
     }
   }
 
@@ -87,21 +88,47 @@ class GameAudio {
     }
   }
 
-  private makeTrack(srcs: string[], loop: boolean) {
+  private makeBed() {
     return new Howl({
-      src: srcs.map(asset),
-      loop,
+      src: FALLBACK_MUSIC.map(asset),
+      loop: true,
       volume: 0,
       html5: true,
       preload: true,
+    })
+  }
+
+  private getOrCreateTrack(index: number, preload: boolean) {
+    const i = ((index % PLAYLIST.length) + PLAYLIST.length) % PLAYLIST.length
+    let h = this.cache.get(i)
+    if (h) return h
+    h = new Howl({
+      src: [asset(PLAYLIST[i])],
+      loop: false,
+      volume: 0,
+      html5: true,
+      preload,
       onplayerror: () => {
-        const h = this.currentTrack()
         h?.once('unlock', () => {
-          h.play()
-          this.scheduleNext(h)
+          h?.play()
+          if (h) this.scheduleNext(h)
         })
       },
     })
+    h.on('end', () => {
+      if (this.currentHowl() === h) this.playNext()
+    })
+    h.on('loaderror', () => {
+      console.warn('track loaderror', PLAYLIST[i])
+      if (this.trackIndex === i) this.playNext()
+    })
+    this.cache.set(i, h)
+    return h
+  }
+
+  private currentHowl() {
+    if (this.usingFallback) return this.bed
+    return this.cache.get(this.trackIndex) ?? null
   }
 
   private clearNextTimer() {
@@ -122,7 +149,7 @@ class GameAudio {
       this.nextTimer = window.setTimeout(() => {
         this.nextTimer = null
         if (!this.enabled) return
-        if (this.currentTrack() !== h) return
+        if (this.currentHowl() !== h) return
         this.playNext()
       }, ms)
     }
@@ -131,79 +158,63 @@ class GameAudio {
   }
 
   private ensureMusic() {
-    if (this.tracks.length) return
-    const bed = this.makeTrack([...FALLBACK_MUSIC], true)
-    this.tracks = [bed]
-    this.trackIndex = 0
-    this.usingFallback = true
-    this.chimes = new Howl({
-      src: [asset('audio/hit.wav')],
-      volume: 0.14,
-      preload: true,
-    })
-    window.setTimeout(() => this.promotePlaylist(), 0)
+    if (!this.bed) {
+      this.bed = this.makeBed()
+      this.chimes = new Howl({
+        src: [asset('audio/hit.wav')],
+        volume: 0.14,
+        preload: true,
+      })
+    }
+    if (!this.promoting) {
+      this.promoting = true
+      window.setTimeout(() => this.promoteDayTrack(), 0)
+    }
   }
 
-  private promotePlaylist() {
-    if (!this.usingFallback) return
-    const howls = PLAYLIST.map((path) => {
-      const h = this.makeTrack([path], false)
-      h.on('end', () => this.playNext())
-      h.on('loaderror', () => this.playNext())
-      return h
-    })
-    const starter = howls[this.dayIndex] ?? howls[0]
+  /** Подтягиваем только трек дня (+ следующий), bed играет до готовности */
+  private promoteDayTrack() {
+    this.trackIndex = this.dayIndex
+    const starter = this.getOrCreateTrack(this.trackIndex, true)
+    // prefetch next quietly
+    this.getOrCreateTrack(this.trackIndex + 1, true)
+
     const go = () => {
-      if (!this.usingFallback) return
-      const prev = this.currentTrack()
+      if (!this.enabled || !this.unlocked) return
+      const prevBed = this.bed
       this.usingFallback = false
-      this.tracks = howls
-      this.trackIndex = this.dayIndex
       try {
-        if (prev && prev !== starter) {
-          prev.fade(prev.volume(), 0, 480)
+        if (prevBed?.playing()) {
+          prevBed.fade(prevBed.volume(), 0, 500)
           window.setTimeout(() => {
             try {
-              prev.stop()
-              prev.unload()
+              prevBed.stop()
             } catch {
               /* ignore */
             }
-          }, 500)
+          }, 520)
         }
       } catch {
         /* ignore */
       }
-      if (this.enabled && this.unlocked) this.startAmbient()
+      this.startAmbient()
     }
+
     if (starter.state() === 'loaded') go()
     else {
       starter.once('load', go)
       starter.once('loaderror', () => {
-        /* bed */
+        // пробуем следующий трек, bed остаётся
+        this.trackIndex = (this.trackIndex + 1) % PLAYLIST.length
+        const alt = this.getOrCreateTrack(this.trackIndex, true)
+        alt.once('load', go)
+        alt.once('loaderror', () => {
+          this.usingFallback = true
+          this.promoting = false
+          if (this.enabled && this.unlocked) this.startAmbient()
+        })
       })
     }
-  }
-
-  private fallbackToMusicBox() {
-    if (this.usingFallback) return
-    this.usingFallback = true
-    this.clearNextTimer()
-    this.tracks.forEach((t) => {
-      try {
-        t.unload()
-      } catch {
-        /* ignore */
-      }
-    })
-    const fb = this.makeTrack([...FALLBACK_MUSIC], true)
-    this.tracks = [fb]
-    this.trackIndex = 0
-    if (this.enabled && this.unlocked) this.startAmbient()
-  }
-
-  private currentTrack() {
-    return this.tracks[this.trackIndex] ?? null
   }
 
   private applyVol(h: Howl, vol: number, fadeMs = 0) {
@@ -215,30 +226,34 @@ class GameAudio {
   private playNext() {
     if (!this.enabled) return
     if (this.usingFallback) {
-      const only = this.tracks[0]
-      if (only && !only.playing()) {
-        only.volume(0)
-        only.play()
-        this.applyVol(only, this.targetVol, 600)
+      if (this.bed && !this.bed.playing()) {
+        this.bed.volume(0)
+        this.bed.play()
+        this.applyVol(this.bed, this.targetVol, 600)
       }
       return
     }
-    const prev = this.currentTrack()
+    const prev = this.currentHowl()
     try {
       prev?.stop()
     } catch {
       /* ignore */
     }
-    this.trackIndex = (this.trackIndex + 1) % this.tracks.length
-    const next = this.currentTrack()
-    if (!next) {
-      this.fallbackToMusicBox()
-      return
+    this.trackIndex = (this.trackIndex + 1) % PLAYLIST.length
+    const next = this.getOrCreateTrack(this.trackIndex, true)
+    this.getOrCreateTrack(this.trackIndex + 1, true)
+
+    const kick = () => {
+      next.volume(0)
+      next.play()
+      this.applyVol(next, this.targetVol, 900)
+      this.scheduleNext(next)
     }
-    next.volume(0)
-    next.play()
-    this.applyVol(next, this.targetVol, 900)
-    this.scheduleNext(next)
+    if (next.state() === 'loaded') kick()
+    else {
+      next.once('load', kick)
+      next.once('loaderror', () => this.playNext())
+    }
   }
 
   async unlock() {
@@ -267,7 +282,7 @@ class GameAudio {
 
   duckMusic(on: boolean) {
     this.ducked = on
-    const m = this.currentTrack()
+    const m = this.currentHowl()
     if (!m || !m.playing()) return
     this.applyVol(m, this.targetVol, 280)
   }
@@ -308,19 +323,33 @@ class GameAudio {
   startAmbient() {
     if (!this.enabled) return
     this.ensureMusic()
-    const m = this.currentTrack()
-    if (!m) return
-    this.tracks.forEach((t, i) => {
-      if (i !== this.trackIndex && t.playing()) t.stop()
+
+    if (this.usingFallback) {
+      const m = this.bed
+      if (!m) return
+      if (!m.playing()) {
+        m.volume(0)
+        m.play()
+      }
+      this.applyVol(m, this.targetVol, 280)
+      return
+    }
+
+    const m = this.getOrCreateTrack(this.trackIndex, true)
+    // stop others
+    this.cache.forEach((h, i) => {
+      if (i !== this.trackIndex && h.playing()) h.stop()
     })
+    this.bed?.stop()
+
     const kick = () => {
       if (!m.playing()) {
         m.volume(0)
         m.play()
       }
-      this.applyVol(m, this.targetVol, this.usingFallback ? 280 : 700)
+      this.applyVol(m, this.targetVol, 700)
       this.scheduleNext(m)
-      if (this.chimeTimer == null && !this.usingFallback) {
+      if (this.chimeTimer == null) {
         this.chimeTimer = window.setInterval(() => {
           if (!this.enabled || !this.chimes || this.ducked) return
           this.chimes.rate(0.9 + Math.random() * 0.25)
@@ -345,8 +374,8 @@ class GameAudio {
       window.clearInterval(this.chimeTimer)
       this.chimeTimer = null
     }
-    this.tracks.forEach((m) => {
-      if (!m.playing()) return
+    const stopFade = (m: Howl | null) => {
+      if (!m || !m.playing()) return
       m.fade(m.volume(), 0, 400)
       window.setTimeout(() => {
         try {
@@ -355,7 +384,9 @@ class GameAudio {
           /* ignore */
         }
       }, 420)
-    })
+    }
+    stopFade(this.bed)
+    this.cache.forEach((h) => stopFade(h))
   }
 
   get isReady() {
