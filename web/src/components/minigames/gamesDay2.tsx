@@ -470,98 +470,114 @@ export function UnwrapInner({ win }: { win: () => void }) {
 
 /** Печка: рули падающим подарком в движущийся люк */
 export function ChimneyInner({ win }: { win: () => void }) {
-  // зона люка по вертикали ≈ bottom:8px → top ~72%
-  const HOLE_Y = 72
-  const HIT = 24
   const [round, setRound] = useState(0)
-  const [giftX, setGiftX] = useState(50)
-  const [holeX, setHoleX] = useState(50)
-  const [y, setY] = useState(0)
   const [score, setScore] = useState(0)
   const [fail, setFail] = useState(false)
-  const giftRef = useRef(50)
-  const holeRef = useRef(50)
-  const yRef = useRef(0)
+  const giftEl = useRef<HTMLSpanElement>(null)
+  const holeEl = useRef<HTMLSpanElement>(null)
+  const giftXRef = useRef(50)
+  const holeXRef = useRef(50)
+  const yRef = useRef(-8)
   const scoreRef = useRef(0)
   const done = useRef(false)
-  const judging = useRef(false)
+  const judged = useRef(false)
 
   useEffect(() => {
     setScore(0)
     scoreRef.current = 0
     done.current = false
-    judging.current = false
+    judged.current = false
     setFail(false)
-    setY(0)
-    yRef.current = 0
-    giftRef.current = 50
-    setGiftX(50)
-    holeRef.current = 50
-    setHoleX(50)
+    yRef.current = -8
+    giftXRef.current = 50
+    holeXRef.current = 50
+    if (giftEl.current) {
+      giftEl.current.style.left = '50%'
+      giftEl.current.style.top = '-8%'
+    }
+    if (holeEl.current) holeEl.current.style.left = '50%'
+
     let dir = 1
     let last = performance.now()
     let raf = 0
     let pauseUntil = 0
 
-    const respawn = () => {
-      yRef.current = 0
-      setY(0)
-      giftRef.current = 18 + Math.random() * 64
-      setGiftX(giftRef.current)
-      judging.current = false
+    const place = () => {
+      if (giftEl.current) {
+        giftEl.current.style.left = `${giftXRef.current}%`
+        giftEl.current.style.top = `${yRef.current}%`
+      }
+      if (holeEl.current) holeEl.current.style.left = `${holeXRef.current}%`
     }
+
+    const touching = () => {
+      const g = giftEl.current
+      const h = holeEl.current
+      if (!g || !h) return false
+      const a = g.getBoundingClientRect()
+      const b = h.getBoundingClientRect()
+      return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+    }
+
+    const missed = () => {
+      const g = giftEl.current
+      const h = holeEl.current
+      if (!g || !h) return false
+      return g.getBoundingClientRect().top > h.getBoundingClientRect().bottom
+    }
+
+    const respawn = () => {
+      yRef.current = -8
+      giftXRef.current = 18 + Math.random() * 64
+      judged.current = false
+      place()
+    }
+
+    place()
 
     const loop = (now: number) => {
       if (done.current) return
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
 
-      // люк всегда едет (медленнее)
-      let h = holeRef.current + dir * 18 * dt
-      if (h > 76) {
-        h = 76
+      let hx = holeXRef.current + dir * 18 * dt
+      if (hx > 76) {
+        hx = 76
         dir = -1
-      } else if (h < 24) {
-        h = 24
+      } else if (hx < 24) {
+        hx = 24
         dir = 1
       }
-      holeRef.current = h
-      setHoleX(h)
+      holeXRef.current = hx
 
-      if (now < pauseUntil) {
-        raf = requestAnimationFrame(loop)
-        return
+      if (now >= pauseUntil && !judged.current) {
+        yRef.current += 26 * dt
       }
 
-      if (!judging.current) {
-        yRef.current += 26 * dt
-        setY(yRef.current)
-        // судим в момент входа в люк, а не когда подарок уже уехал вниз
-        if (yRef.current >= HOLE_Y) {
-          judging.current = true
-          const ok = Math.abs(giftRef.current - holeRef.current) <= HIT
-          // визуально «в люк» / мимо
-          yRef.current = ok ? HOLE_Y + 4 : HOLE_Y + 10
-          setY(yRef.current)
-          if (ok) {
-            gameAudio.playHit()
-            const n = scoreRef.current + 1
-            scoreRef.current = n
-            setScore(n)
-            if (n >= 3) {
-              done.current = true
-              win()
-              return
-            }
-            pauseUntil = now + 280
-            respawn()
-          } else {
-            gameAudio.playMiss()
-            setFail(true)
+      place()
+
+      if (now >= pauseUntil && !judged.current) {
+        if (touching()) {
+          judged.current = true
+          gameAudio.playHit()
+          const n = scoreRef.current + 1
+          scoreRef.current = n
+          setScore(n)
+          if (n >= 3) {
+            done.current = true
+            win()
             return
           }
+          pauseUntil = now + 220
+          respawn()
+        } else if (missed()) {
+          judged.current = true
+          gameAudio.playMiss()
+          setFail(true)
+          return
         }
       }
+
       raf = requestAnimationFrame(loop)
     }
     raf = requestAnimationFrame(loop)
@@ -574,10 +590,10 @@ export function ChimneyInner({ win }: { win: () => void }) {
     <div className="mg-chimney">
       <p className="mg-hint">В люк · {score}/3</p>
       <div className="mg-plinko">
-        <span className="mg-plinko-gift" style={{ left: `${giftX}%`, top: `${y}%` }}>
+        <span ref={giftEl} className="mg-plinko-gift">
           🎁
         </span>
-        <span className="mg-plinko-hole wide" style={{ left: `${holeX}%` }}>
+        <span ref={holeEl} className="mg-plinko-hole wide">
           ⌒⌒⌒
         </span>
       </div>
@@ -586,8 +602,8 @@ export function ChimneyInner({ win }: { win: () => void }) {
           type="button"
           className="btn btn-ghost"
           onClick={() => {
-            giftRef.current = Math.max(8, giftRef.current - 14)
-            setGiftX(giftRef.current)
+            giftXRef.current = Math.max(8, giftXRef.current - 14)
+            if (giftEl.current) giftEl.current.style.left = `${giftXRef.current}%`
           }}
         >
           ←
@@ -596,8 +612,8 @@ export function ChimneyInner({ win }: { win: () => void }) {
           type="button"
           className="btn btn-ghost"
           onClick={() => {
-            giftRef.current = Math.min(92, giftRef.current + 14)
-            setGiftX(giftRef.current)
+            giftXRef.current = Math.min(92, giftXRef.current + 14)
+            if (giftEl.current) giftEl.current.style.left = `${giftXRef.current}%`
           }}
         >
           →
