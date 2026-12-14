@@ -247,15 +247,8 @@ export function createSeedPrizes(): Prize[] {
     },
   ]
 
+  // Наклейки: ДР = 29 (ноутбук), НГ = 30 (кофемашина)
   const guarantees: SeedPrize[] = [
-    {
-      name: 'Кофемашина Breinhoff',
-      tier: 'guarantee',
-      isGuarantee: true,
-      guaranteeDate: NY_DATE,
-      hintAuthor: undefined,
-      hintVerse: 'С Новым годом!',
-    },
     {
       name: 'Ноутбук Lunnen Ground 16',
       tier: 'guarantee',
@@ -263,6 +256,14 @@ export function createSeedPrizes(): Prize[] {
       guaranteeDate: BD_DATE,
       hintAuthor: undefined,
       hintVerse: 'С днём рождения!',
+    },
+    {
+      name: 'Кофемашина Breinhoff',
+      tier: 'guarantee',
+      isGuarantee: true,
+      guaranteeDate: NY_DATE,
+      hintAuthor: undefined,
+      hintVerse: 'С Новым годом!',
     },
   ]
 
