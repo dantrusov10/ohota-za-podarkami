@@ -39,11 +39,11 @@ export class ErrorBoundary extends Component<Props, State> {
             className="btn btn-ghost"
             onClick={() => {
               try {
-                const raw = localStorage.getItem('ohota-za-podarkami-v2')
+                const raw = localStorage.getItem('ohota-za-podarkami-v3-live')
                 if (raw) {
                   const s = JSON.parse(raw)
                   if (s?.config) s.config.debugDate = null
-                  localStorage.setItem('ohota-za-podarkami-v2', JSON.stringify(s))
+                  localStorage.setItem('ohota-za-podarkami-v3-live', JSON.stringify(s))
                 }
               } catch {
                 /* ignore */

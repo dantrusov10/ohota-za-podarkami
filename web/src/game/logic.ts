@@ -49,7 +49,8 @@ export function createInitialState(pinHash = ''): GameState {
   const prizes = createSeedPrizes()
   const cells = buildRandomBoard(prizes)
   return {
-    version: 1,
+    version: 2,
+    seasonId: undefined,
     config: defaultConfig(pinHash),
     prizes,
     cells,

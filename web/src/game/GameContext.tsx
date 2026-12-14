@@ -11,13 +11,13 @@ import {
 import { gameAudio } from '../lib/audio'
 import { dayIndex, isValidISODate, moscowDate, shiftISODate } from '../lib/dates'
 import { hashPin, verifyPin } from '../lib/hash'
-import { exportState, importState, loadState, saveState } from '../lib/storage'
+import { bootLiveSeason, exportState, importState, loadState, saveState } from '../lib/storage'
 import { pullRemoteState, pushRemoteState, supabaseEnabled } from '../lib/supabase'
+import { SEASON_ID } from './types'
 import {
   canShootToday,
   claimGuarantee,
   clearShotsOnDate,
-  createInitialState,
   getGuaranteeForDate,
   grantExtraShot,
   markSetupComplete,
@@ -138,11 +138,21 @@ export function GameProvider({ children }: { children: ReactNode }) {
       }
       const remote = await pullRemoteState()
       if (cancelled) return
-      if (remote) {
+      // старый remote без сезона / другой сезон — не тащим тестовый мусор жене
+      if (remote && remote.seasonId === SEASON_ID && remote.cells?.length) {
+        remote.config = { ...remote.config, debugDate: null }
         setState(remote)
         saveState(remote)
       } else {
-        await pushRemoteState(loadState())
+        const local = loadState()
+        const live =
+          local.seasonId === SEASON_ID ? local : bootLiveSeason(local.config.adminPinHash || '')
+        live.seasonId = SEASON_ID
+        live.config.debugDate = null
+        live.config.setupComplete = true
+        setState(live)
+        saveState(live)
+        await pushRemoteState(live)
       }
       setLoading(false)
     }
@@ -339,14 +349,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     undoTodayShot: () => persist(undoLastShotOnDate(state, today)),
     resetGame: () => {
       const pinHash = state.config.adminPinHash
-      const fresh = createInitialState(pinHash)
-      // PIN уже был — игру можно сразу тестировать, без повторного «запуска»
-      fresh.config = {
-        ...fresh.config,
-        adminPinHash: pinHash,
-        setupComplete: Boolean(pinHash),
-        debugDate: null,
-      }
+      const fresh = bootLiveSeason(pinHash)
       persist(fresh)
       setIsAdmin(true)
       setSelected(null)

@@ -57,6 +57,8 @@ export interface GameConfig {
 
 export interface GameState {
   version: number
+  /** Идентификатор сезона — смена сбрасывает все сохранения */
+  seasonId?: string
   config: GameConfig
   prizes: Prize[]
   cells: Cell[]
@@ -70,4 +72,7 @@ export interface GameState {
 
 export const COLS = ['A', 'B', 'C', 'D', 'E', 'F', 'G'] as const
 export const ROWS = [1, 2, 3, 4] as const
-export const STORAGE_KEY = 'ohota-za-podarkami-v2'
+/** Новый ключ = все старые сессии на устройствах игнорируются */
+export const STORAGE_KEY = 'ohota-za-podarkami-v3-live'
+/** Смена строки принудительно стартует сезон с нуля */
+export const SEASON_ID = 'live-2026-12-14'
